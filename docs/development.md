@@ -581,7 +581,7 @@ On a Mac:
 | `SIGN_TIMESTAMP` | `--timestamp=none` | `codesign`'s timestamp flag. Notarisation needs `--timestamp`, which the release workflow sets. |
 | `ARCHS` | `arm64 amd64` | The architectures to build. Name one, such as `ARCHS=arm64`, for a faster build. |
 | `APP_TAGS` | `production` | Build tags. The `production` tag turns off Wails' web inspector; set `APP_TAGS=` to keep it. |
-| `VERSION` | From `Info.plist` | The version that `bench version` prints, and `Bench.app`'s `CFBundleShortVersionString` and `CFBundleVersion`. |
+| `VERSION` | From `Info.plist` (0.0.0) | The version that `bench version` prints, and `Bench.app`'s `CFBundleShortVersionString` and `CFBundleVersion`. |
 | `SPARKLE_PUBLIC_KEY` | Empty | The update key's public key. With one, `Bench.app` gets Sparkle, which installs new versions, and the key goes in `Info.plist`. See [Updates](#updates). |
 | `SPARKLE_FEED` | Empty | Where Sparkle looks for new versions, in place of `Info.plist`'s `SUFeedURL`. Only the [macOS update check](#the-macos-update-check) sets it. |
 
@@ -759,12 +759,12 @@ above it in `components.go`.
 ## Release a new version
 
 `.github/workflows/release.yml` builds and publishes a release when you push
-a version tag. To release version 0.2.0:
+a version tag. The tag sets the version, so no commit needs to change it
+first. `build/darwin/Info.plist` keeps 0.0.0, the version of a build that
+isn't a release. To release version 0.2.0:
 
-1. Set `CFBundleShortVersionString` and `CFBundleVersion` in
-   `build/darwin/Info.plist` to `0.2.0`, and merge that to `main`.
-2. Work through the [manual checks](#before-each-release).
-3. Tag the commit on `main` and push the tag:
+1. Work through the [manual checks](#before-each-release).
+2. Tag the commit on `main` and push the tag:
 
    ```sh
    git tag v0.2.0
@@ -785,9 +785,10 @@ with the two files, `SHA256SUMS.txt`, install steps, and notes generated
 from the merged pull requests. It takes a minute or two, and a few minutes
 more when it notarises.
 
-- If the tag doesn't match `Info.plist`, the workflow stops before
-  building.
-- A tag with a suffix, such as `v0.2.0-beta.1`, makes a pre-release.
+- If the tag isn't `v` and three numbers, with or without a suffix, the
+  workflow stops before building.
+- A tag with a suffix, such as `v0.2.0-beta.1`, makes a pre-release. The
+  app's version leaves the suffix out, so it's 0.2.0.
   GitHub's "latest" link, and so the README's download button, skips
   pre-releases.
 - If the release already exists, for example because you created it on

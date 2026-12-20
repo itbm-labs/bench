@@ -9,8 +9,9 @@ BIN := bin
 DARWIN := build/darwin
 APP := $(BIN)/Bench.app
 
-# The version comes from build/darwin/Info.plist, so that the app and
-# `bench version` agree. If it can't be read, the binary keeps its own
+# The version comes from build/darwin/Info.plist, 0.0.0, which isn't a
+# release, so that the app and `bench version` agree. The release workflow
+# sets VERSION from the tag. If it can't be read, the binary keeps its own
 # default ("dev") rather than an empty version.
 ifeq ($(origin VERSION),undefined)
 VERSION := $(shell sed -n '/<key>CFBundleShortVersionString<\/key>/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' $(DARWIN)/Info.plist)
