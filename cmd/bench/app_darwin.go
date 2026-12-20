@@ -291,6 +291,7 @@ func (consoleEmitter) MoveToScreen(layout.Rect, bool)         {}
 func (consoleEmitter) Quit()                                  {}
 func (consoleEmitter) Relaunch()                              {}
 func (consoleEmitter) Appearance(string)                      {}
+func (consoleEmitter) ScreenWindows([]workspace.ScreenWindow) {}
 
 // CheckShortcuts says nothing about the shortcuts: the headless engine
 // registers none.
