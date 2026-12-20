@@ -154,12 +154,15 @@ test('the "tabs" view puts its pane\'s sub-tabs and controls in a header below t
   assert.equal(await page.evaluate(() => window.bench.store.ui.menu.itemId), 'w1');
   await page.keyboard.press('Escape');
   await page.waitForSelector('#window-menu', { state: 'detached' });
+  // The strip is as wide as its sub-tabs, so the empty part is between
+  // the + and the controls at the right.
   const empty = await page.evaluate(() => {
-    const strip = document.querySelector('.pane-header .subtabs').getBoundingClientRect();
-    const last = document.querySelector('.pane-header .subtab:last-child').getBoundingClientRect();
-    return { x: Math.round((last.right + strip.right) / 2 - strip.left), y: Math.round(strip.height / 2) };
+    const header = document.querySelector('.pane-header').getBoundingClientRect();
+    const add = document.querySelector('.pane-header .add-btn').getBoundingClientRect();
+    const actions = document.querySelector('.pane-header .pane-actions').getBoundingClientRect();
+    return { x: Math.round((add.right + actions.left) / 2 - header.left), y: Math.round(header.height / 2) };
   });
-  await page.click('.pane-header .subtabs', { button: 'right', position: empty });
+  await page.click('.pane-header', { button: 'right', position: empty });
   await page.waitForSelector('#window-menu');
   await page.keyboard.press('Escape');
   await page.waitForSelector('#window-menu', { state: 'detached' });
