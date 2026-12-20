@@ -409,10 +409,12 @@ void benchWebFind(const char *itemID, const char *text, int backwards, uint64_t 
 void benchWebSetCapture(const char *itemID, int device, int state);
 void benchWebPauseMedia(const char *itemID);
 
-// Live previews (preview_darwin.m). The panel frame is in AppKit
-// coordinates; the capture size is in pixels.
-void benchPreviewShowWindow(uint32_t windowID, const char *title, double x, double y, double w, double h, int captureW, int captureH);
-void benchPreviewShowWeb(const char *itemID, const char *title, double x, double y, double w, double h);
+// Live previews (preview_darwin.m). The panel frame and the hover area
+// (hx, hy, hw, hh) are in AppKit coordinates; the capture size is in
+// pixels. While the hover area has a size, the preview shows only while the
+// pointer is in it.
+void benchPreviewShowWindow(uint32_t windowID, const char *title, double x, double y, double w, double h, double hx, double hy, double hw, double hh, int captureW, int captureH);
+void benchPreviewShowWeb(const char *itemID, const char *title, double x, double y, double w, double h, double hx, double hy, double hw, double hh);
 void benchPreviewHide(void);
 
 // Drags (drag_darwin.m). benchTrackDrags turns on or off watching the user

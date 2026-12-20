@@ -13,6 +13,48 @@ func TestPreviewSize(t *testing.T) {
 	}
 }
 
+func TestPreviewHoverArea(t *testing.T) {
+	content := layout.Rect{X: 100, Y: 50, W: 1400, H: 900}
+	tests := []struct {
+		name    string
+		anchor  layout.Rect
+		content layout.Rect
+		want    layout.Rect
+	}{
+		{
+			name:    "a sub-tab, with slack around it",
+			anchor:  layout.Rect{X: 300, Y: 40, W: 160, H: 30},
+			content: content,
+			want:    layout.Rect{X: 398, Y: 88, W: 164, H: 34},
+		},
+		{
+			name:    "content on a display left of the primary",
+			anchor:  layout.Rect{X: 20, Y: 40, W: 100, H: 30},
+			content: layout.Rect{X: -1920, Y: -200, W: 1920, H: 1080},
+			want:    layout.Rect{X: -1902, Y: -162, W: 104, H: 34},
+		},
+		{
+			name:    "the palette's anchor has no area: no hover area",
+			anchor:  layout.Rect{X: 600, Y: 120, W: 0, H: 0},
+			content: content,
+			want:    layout.Rect{},
+		},
+		{
+			name:    "no height: no hover area",
+			anchor:  layout.Rect{X: 600, Y: 120, W: 80, H: 0},
+			content: content,
+			want:    layout.Rect{},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := previewHoverArea(tt.anchor, tt.content); got != tt.want {
+				t.Errorf("previewHoverArea(%v, %v) = %v, want %v", tt.anchor, tt.content, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestPreviewFrame(t *testing.T) {
 	content := layout.Rect{X: 100, Y: 50, W: 1400, H: 900}
 	tests := []struct {

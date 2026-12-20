@@ -11,6 +11,13 @@
 // panel appears with the first frame, so a capture that fails shows
 // nothing, and it's labelled "Live" only because frames are arriving.
 //
+// A sub-tab's preview also watches the pointer, and hides itself when the
+// pointer leaves the sub-tab (its hover area). The UI's web view gets no
+// events once the pointer has gone straight from a sub-tab into a docked
+// window, which covers Bench's window, so the UI can't hide it then: the
+// panel, above every window, would stay open over the window that the user
+// moved to.
+//
 // Main thread only, apart from the stream's output, which runs on its own
 // serial queue and hands frames to the main thread.
 
@@ -37,6 +44,10 @@ static const CGFloat BenchPreviewFontSize = 11.5;
 // How often a web view's preview is refreshed, in seconds.
 static const NSTimeInterval BenchSnapshotInterval = 0.25;
 
+// How often a sub-tab's preview checks that the pointer is still in its
+// hover area, in seconds.
+static const NSTimeInterval BenchHoverInterval = 0.05;
+
 // BenchStreamOutput receives a window's frames, and hears if its stream
 // stops.
 @interface BenchStreamOutput : NSObject <SCStreamOutput, SCStreamDelegate>
@@ -53,6 +64,11 @@ static BenchStreamOutput *gStreamOutput = nil;
 static NSTimer *gSnapshotTimer = nil;
 static BOOL gSnapshotInFlight = NO;
 static BOOL gPanelShown = NO;
+// The current preview's hover area (AppKit coordinates), and the timer
+// that checks the pointer is in it: nil for a preview that doesn't follow
+// the pointer (the jump palette's).
+static NSRect gHoverArea;
+static NSTimer *gHoverTimer = nil;
 // Every show and hide moves to a new generation, so that late callbacks
 // from an earlier preview do nothing.
 static NSUInteger gGeneration = 0;
@@ -208,6 +224,9 @@ void benchPreviewStopOnMain(void) {
 	[gSnapshotTimer invalidate];
 	gSnapshotTimer = nil;
 	gSnapshotInFlight = NO;
+	[gHoverTimer invalidate];
+	gHoverTimer = nil;
+	gHoverArea = NSZeroRect;
 	if (gPanel != nil) {
 		[gPanel orderOut:nil];
 		[CATransaction begin];
@@ -273,6 +292,39 @@ void benchPreviewStopOnMain(void) {
 }
 
 @end
+
+// benchPreviewPointerIn reports whether the pointer is in the current
+// preview's hover area.
+static BOOL benchPreviewPointerIn(void) {
+	return NSPointInRect([NSEvent mouseLocation], gHoverArea);
+}
+
+// benchPreviewFollowPointer starts a new preview's watch of the pointer,
+// for a hover area with a size (in AppKit coordinates). It returns NO if
+// the pointer has already left it, by the time Bench gets to show the
+// preview: the preview mustn't start then, as nothing would hide it.
+static BOOL benchPreviewFollowPointer(NSRect area) {
+	if (area.size.width <= 0 || area.size.height <= 0) {
+		return YES;
+	}
+	gHoverArea = area;
+	if (!benchPreviewPointerIn()) {
+		gHoverArea = NSZeroRect;
+		return NO;
+	}
+	NSUInteger generation = gGeneration;
+	NSTimer *timer = [NSTimer timerWithTimeInterval:BenchHoverInterval repeats:YES block:^(NSTimer *t) {
+		(void)t;
+		if (generation == gGeneration && !benchPreviewPointerIn()) {
+			benchPreviewStopOnMain();
+		}
+	}];
+	// The common modes, so the check goes on while a menu is open or the
+	// mouse is tracking.
+	[[NSRunLoop mainRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
+	gHoverTimer = timer;
+	return YES;
+}
 
 // benchPreviewStartStream starts capturing a window for the current
 // preview.
@@ -356,14 +408,18 @@ static void benchPreviewSnapshot(NSString *itemID, NSUInteger generation) {
 	}];
 }
 
-void benchPreviewShowWindow(uint32_t windowID, const char *title, double x, double y, double w, double h, int captureW, int captureH) {
+void benchPreviewShowWindow(uint32_t windowID, const char *title, double x, double y, double w, double h, double hx, double hy, double hw, double hh, int captureW, int captureH) {
 	NSString *name = benchString(title);
 	NSRect frame = NSMakeRect(x, y, w, h);
+	NSRect hover = NSMakeRect(hx, hy, hw, hh);
 	benchOnMain(^{
 		if (benchStopped()) {
 			return;
 		}
 		benchPreviewStopOnMain();
+		if (!benchPreviewFollowPointer(hover)) {
+			return;
+		}
 		NSUInteger generation = gGeneration;
 		benchPreviewPrepare(name, frame);
 		[SCShareableContent getShareableContentExcludingDesktopWindows:YES onScreenWindowsOnly:NO completionHandler:^(SCShareableContent *content, NSError *error) {
@@ -385,15 +441,19 @@ void benchPreviewShowWindow(uint32_t windowID, const char *title, double x, doub
 	});
 }
 
-void benchPreviewShowWeb(const char *itemID, const char *title, double x, double y, double w, double h) {
+void benchPreviewShowWeb(const char *itemID, const char *title, double x, double y, double w, double h, double hx, double hy, double hw, double hh) {
 	NSString *identifier = benchString(itemID);
 	NSString *name = benchString(title);
 	NSRect frame = NSMakeRect(x, y, w, h);
+	NSRect hover = NSMakeRect(hx, hy, hw, hh);
 	benchOnMain(^{
 		if (benchStopped()) {
 			return;
 		}
 		benchPreviewStopOnMain();
+		if (!benchPreviewFollowPointer(hover)) {
+			return;
+		}
 		NSUInteger generation = gGeneration;
 		benchPreviewPrepare(name, frame);
 		benchPreviewSnapshot(identifier, generation);

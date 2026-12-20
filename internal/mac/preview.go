@@ -25,6 +25,9 @@ const (
 	previewRightInset = 12
 	// previewGap is the space between the anchor and the panel.
 	previewGap = 6
+	// previewHoverSlack is how far, in points, the pointer may go outside
+	// a sub-tab before its preview hides (see previewHoverArea).
+	previewHoverSlack = 2
 )
 
 // Capture sizes for ScreenCaptureKit, in pixels: up to twice the picture's
@@ -52,6 +55,27 @@ func previewFrame(anchor, content layout.Rect) layout.Rect {
 		y = anchor.Y - previewGap - previewHeight
 	}
 	return layout.Rect{X: content.X + x, Y: content.Y + y, W: previewWidth, H: previewHeight}
+}
+
+// previewHoverArea returns where the pointer must stay for a sub-tab's
+// preview to stay open, in global coordinates: the anchor (in content
+// coordinates) on screen, with previewHoverSlack points around it. The UI
+// hides the preview when the pointer leaves the sub-tab, but it can't see
+// the pointer go straight from the sub-tab into a docked window, which
+// covers Bench's window, so the native panel watches the pointer too. An
+// anchor with no area (the jump palette's, which places the panel beside a
+// row that may be selected from the keyboard) gives an empty rectangle:
+// that preview doesn't follow the pointer.
+func previewHoverArea(anchor, content layout.Rect) layout.Rect {
+	if anchor.W <= 0 || anchor.H <= 0 {
+		return layout.Rect{}
+	}
+	return layout.Rect{
+		X: content.X + anchor.X - previewHoverSlack,
+		Y: content.Y + anchor.Y - previewHoverSlack,
+		W: anchor.W + 2*previewHoverSlack,
+		H: anchor.H + 2*previewHoverSlack,
+	}
 }
 
 // captureSize returns the pixel size to capture a window of the given size
