@@ -103,12 +103,6 @@ function body(f, header = 40) {
   return { x: f.x + 1, y: f.y + top, w: Math.max(0, f.w - 2), h: Math.max(0, f.h - top - 1) };
 }
 
-// reachTop stretches a pane frame up to the top of the pane area, as Go
-// does for the "tabs" view's pane, whose sub-tabs are in the title bar.
-function reachTop(f, area) {
-  return { ...f, y: area.y, h: Math.max(0, f.y + f.h - area.y) };
-}
-
 // densityOf is the density in use for the density setting: auto is compact
 // in the compact size class.
 function densityOf(setting, cls) {
@@ -652,11 +646,10 @@ function buildView(world) {
         const n = find(shown, id);
         // world.remembered lists, by pane, the apps a pane is waiting for.
         const remembered = ((world.remembered || {})[id] || []).map((r) => ({ ...r }));
-        // The "tabs" view's pane reaches up to the title bar, which has its
-        // sub-tabs.
-        const r = compact ? reachTop(rect, area) : rect;
-        const h = compact || (!zoomed && soleApp(world, n)) ? 0 : header;
-        return { id, rect: r, body: body(r, h), header: h, items: n.items.slice(), active: n.active, remembered };
+        // Every pane has a header, the "tabs" view's too, unless it shows
+        // one App window under pane_headers = "auto".
+        const h = !zoomed && soleApp(world, n) ? 0 : header;
+        return { id, rect, body: body(rect, h), header: h, items: n.items.slice(), active: n.active, remembered };
       }),
       dividers: dividers(shown, area, gap),
       focus: compact ? 'compact' : tab.focus,
@@ -714,5 +707,5 @@ function buildView(world) {
 
 module.exports = {
   adapt, body, buildView, clone, configShortcut, defaultWorld, displayShortcut, dividers, find, frame, frames, launcher, leaves, manyTabs,
-  normalise, pane, presetTree, reachTop, shortcutRows, shortcutsOf, split, zoomedPane, DEFAULT_KEYS, DEFAULT_SETTINGS, SHORTCUTS,
+  normalise, pane, presetTree, shortcutRows, shortcutsOf, split, zoomedPane, DEFAULT_KEYS, DEFAULT_SETTINGS, SHORTCUTS,
 };

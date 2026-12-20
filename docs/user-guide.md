@@ -553,13 +553,12 @@ On a laptop, Bench's own title bar and pane headers take less room:
   at once; the title bar changes the next time Bench opens, because macOS
   places the traffic lights as it makes the window.
 - A tab that shows **one pane with sub-tabs** on a small screen (see
-  [Small screens](#small-screens-auto-wide-and-compact)) has no pane
-  header. The pane's sub-tabs, its **+**, and the header's other buttons
-  are in the title bar, after the tabs, and the pane reaches up to the
-  title bar. The tabs and the sub-tabs each scroll on their own. The
-  sub-tabs work as in a header: click one to show its window, drag it to
-  another tab, or right-click it for its menu. Right-click beside them for
-  the shown window's menu.
+  [Small screens](#small-screens-auto-wide-and-compact)) keeps its tabs
+  and its sub-tabs on separate rows. The tabs are in the title bar, and
+  the pane's sub-tabs, its **+**, and the header's other buttons are in
+  the pane's header below it, as in any pane. So in a narrow window, the
+  tabs and the sub-tabs don't take room from each other, and each can be
+  read.
 - **Hide the sub-tab row when a pane holds one app window** in Settings
   is off unless you turn it on. With it on, a pane that holds one App
   window, with nothing to report, has no header: the app's own title bar
@@ -567,8 +566,10 @@ On a laptop, Bench's own title bar and pane headers take less room:
   soon as the pane gets another window, and after a second when the window
   has something to report, such as **Needs more room**, so that a message
   that comes and goes doesn't move the window down and up. Once back, it
-  stays for at least two seconds. Web pages and terminals keep their
-  headers, as they have no title bar of their own.
+  stays for at least two seconds. A tab that shows one pane with
+  sub-tabs follows the same rule, so it has no header when the whole tab
+  is one App window. Web pages and terminals keep their headers, as they
+  have no title bar of their own.
 
   Without the header, the [jump palette](#the-jump-palette) has what its
   buttons do: **Add to Pane…** adds to the focused pane, and its **This
@@ -847,10 +848,6 @@ whole number. The counts are the apps' own: when you read your messages,
 the app changes its badge or the page changes its title, and Bench shows
 the new count in at most 5 seconds.
 
-When the current tab shows **one pane with sub-tabs** on a small screen,
-the tab shows no pill. Its sub-tabs, with their counts, are next to it in
-the title bar. Hold the pointer over the tab to see its total.
-
 The counts show in other places too:
 
 - Bench's menu bar item shows the total of every tab after the current
@@ -1091,12 +1088,13 @@ sub-tabs, half a pane for an edge, the whole pane for the middle, or a
 tinted tab or **+**. The **+** has a dashed outline while you drag, to
 show that you can drop there. Over a pane's header, Bench never offers a
 split: splits are at the edges of the pane's body. When a tab shows one
-pane with sub-tabs on a small screen, its sub-tabs are in the title bar,
-and you put them in order there in the same way. A window that's alone in
-its pane can go among another pane's windows there: its pane stays,
-empty, so the tab keeps its panes in the wide layout, and the message says
-so. To reach a tab or sub-tab that's out of view, hold the sub-tab near
-either end of its strip, which scrolls. To cancel a drag, press Escape.
+pane with sub-tabs on a small screen, that pane's header has every window
+of the tab, and you put them in order there in the same way. A window
+that's alone in its pane can go among another pane's windows there: its
+pane stays, empty, so the tab keeps its panes in the wide layout, and the
+message says so. To reach a tab or sub-tab that's out of view, hold the
+sub-tab near either end of its strip, which scrolls. To cancel a drag,
+press Escape.
 
 **Use the pane's buttons.** **Show side by side** splits the pane to the
 right with the shown window. The **⋯** menu has the following, in groups.
@@ -2850,7 +2848,7 @@ choose in its [Tab properties](#tab-properties):
 | Setting | In Tab properties | What it does |
 | --- | --- | --- |
 | `stack` | **Stack panes** | The top-level row becomes a column, so side by side becomes top and bottom. |
-| `tabs` | **One pane with sub-tabs** | The tab shows one pane, with every window as a sub-tab, in the title bar (see [More room for your apps](#more-room-for-your-apps)). The layout comes back in the wide layout. |
+| `tabs` | **One pane with sub-tabs** | The tab shows one pane, with every window as a sub-tab in the pane's header, below the tabs (see [More room for your apps](#more-room-for-your-apps)). The layout comes back in the wide layout. |
 | `same` | **Keep the layout** | No change. |
 
 In the [example config](#example-config), Code stacks its panes, and Comms
@@ -2859,7 +2857,7 @@ and Research show one pane with every window as a sub-tab.
 To see the windows of a tab with one pane side by side, choose **Show side
 by side (wide layout)** in a window's **⋯** menu. Bench changes to the
 wide layout, which shows the tab's panes, and shows the window in its
-pane. The pane's split button in the title bar, the
+pane. The pane's split button in its header, the
 [jump palette](#the-jump-palette), **Pane ▸ Show Side by Side (Wide
 Layout)**, and Control+Option+Shift+Right Arrow do the same. The toast
 tells you how to go back, for example: "Changed to the wide layout, to

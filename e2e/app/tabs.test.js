@@ -143,12 +143,12 @@ test('Laptop is wide by default and compact with an earlier compact_below, and M
   const titles = v.display.panes[0].items.map((id) => v.items[id].title);
   assert.deepEqual(titles, ['Wails v3 docs', 'Pull request #42 · bench', 'Go packages', 'Daily note']);
   assert.equal(await page.locator('.pane').count(), 1);
-  // Its sub-tabs are in the title bar, in place of its header, which it
-  // doesn't have: it reaches up to the title bar.
-  assert.equal(await page.locator('#titlebar .title-pane .subtab').count(), 4);
-  assert.equal(await page.locator('.pane-header').count(), 0);
-  assert.equal(v.display.panes[0].header, 0);
-  assert.equal(v.display.panes[0].rect.y, v.display.area.y);
+  // Its sub-tabs are in its own header, below the title bar, so that they
+  // don't share a row with the tabs.
+  assert.equal(await page.locator('.pane-header .subtab').count(), 4);
+  assert.equal(await page.locator('#titlebar .subtab').count(), 0);
+  assert.equal(v.display.panes[0].header, 32);
+  assert.equal(v.display.panes[0].rect.y, v.display.area.y + v.settings.gap);
   // The split button stays on: it shows the window side by side in the
   // wide layout.
   const split = page.locator('[data-action="split-right"]');

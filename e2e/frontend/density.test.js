@@ -1,8 +1,8 @@
 'use strict';
 
 // Room for apps, part two: the compact density's smaller chrome, the "tabs"
-// view's sub-tabs in the title bar in place of its pane's header, and panes
-// that go without their header under pane_headers = "auto".
+// view's pane, whose sub-tabs have a header of their own below the tabs, and
+// panes that go without their header under pane_headers = "auto".
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
@@ -105,7 +105,7 @@ test('the compact density makes the chrome smaller, and each pane header is as t
   assert.deepEqual(await bodies(page), [['p3', 0, 0], ['p4', 0, 0]]);
 });
 
-test('the "tabs" view puts its pane\'s sub-tabs and controls in the title bar, after the tabs', async (t) => {
+test('the "tabs" view puts its pane\'s sub-tabs and controls in a header below the title bar, not beside the tabs', async (t) => {
   const w = tabsView();
   w.items.w2.status = 'missing';
   w.items.w2.statusText = 'Outlook isn\'t open.';
@@ -115,83 +115,71 @@ test('the "tabs" view puts its pane\'s sub-tabs and controls in the title bar, a
   const v = fake.view();
   assert.equal(v.display.compact, true);
   assert.equal(v.density, 'compact');
-  // The pane has no header: it reaches up to the title bar.
-  assert.equal(await page.locator('.pane-header').count(), 0);
-  assert.equal(await page.getAttribute('.pane[data-pane-id="compact"]', 'data-header'), 'title-bar');
+  // The pane has a header of its own, as tall as Go says, below the gap
+  // at the top of the pane area, as any pane has.
+  assert.equal(await page.locator('.pane-header').count(), 1);
+  assert.equal(await page.getAttribute('.pane[data-pane-id="compact"]', 'data-header'), null);
   const [p] = v.display.panes;
-  assert.equal(p.header, 0);
-  assert.equal(p.rect.y, v.display.area.y);
-  assert.equal(p.body.y, v.display.area.y + 1);
+  assert.equal(p.header, 32);
+  assert.equal(p.rect.y, v.display.area.y + v.settings.gap);
   assert.deepEqual(await bodies(page), [['compact', 0, 0]]);
-  const tops = await page.evaluate(() => [
-    document.getElementById('panes').getBoundingClientRect().top,
-    document.querySelector('.pane').getBoundingClientRect().top,
-  ]);
-  assert.equal(tops[1], tops[0]);
+  assert.deepEqual(await sizes(page), COMPACT);
 
-  // The title bar has the tabs, +, the pane's sub-tabs and controls, then
-  // its own controls, in one row of the compact density's height.
+  // The title bar has only the tabs, +, and its own controls; the pane's
+  // sub-tabs and controls are in its header, below the title bar.
   const row = await page.$$eval('#titlebar > *', (els) => els.map((el) => el.className.split(' ')[0]));
-  assert.deepEqual(row, ['tabs', 'icon-btn', 'title-pane', 'titlebar-end']);
-  assert.equal((await sizes(page)).title, 39);
-  const pane = await page.$$eval('.title-pane > *, .title-pane .pane-actions > *', (els) => els.map((el) => el.dataset.action || el.className.split(' ')[0]));
-  assert.deepEqual(pane, ['subtabs', 'add', 'pane-actions', 'host-chip', 'split-right', 'menu']);
-  assert.deepEqual(await page.$$eval('.title-pane .subtab', (els) => els.map((el) => el.dataset.item)), ['w1', 'w2']);
+  assert.deepEqual(row, ['tabs', 'icon-btn', 'titlebar-end']);
+  assert.equal(await page.locator('#titlebar .subtab').count(), 0);
+  const below = await page.evaluate(() => document.querySelector('.pane-header').getBoundingClientRect().top
+    >= document.getElementById('titlebar').getBoundingClientRect().bottom);
+  assert.equal(below, true);
+  const header = await page.$$eval('.pane-header > *, .pane-header .pane-actions > *', (els) => els.map((el) => el.dataset.action || el.className.split(' ')[0]));
+  assert.deepEqual(header, ['subtabs', 'add', 'pane-actions', 'host-chip', 'split-right', 'menu']);
+  assert.deepEqual(await page.$$eval('.pane-header .subtab', (els) => els.map((el) => el.dataset.item)), ['w1', 'w2']);
+  // Its strip holds the whole tab, and says so.
+  assert.equal(await page.getAttribute('.pane-header .subtabs', 'aria-label'), 'Windows in this tab');
+  assert.equal(await page.getAttribute('.pane-header .subtabs', 'data-scroll'), 'subtabs-compact');
   // A sub-tab still shows its window's status.
-  assert.equal(await page.locator('.title-pane .subtab[data-item="w2"] .status-mark').count(), 1);
-  assert.equal(await page.getAttribute('.title-pane [data-action="split-right"]', 'aria-disabled'), null);
-  assert.equal(await page.getAttribute('.title-pane .subtabs', 'data-scroll'), 'subtabs-compact');
+  assert.equal(await page.locator('.pane-header .subtab[data-item="w2"] .status-mark').count(), 1);
+  assert.equal(await page.getAttribute('.pane-header [data-action="split-right"]', 'aria-disabled'), null);
 
   // A click shows a window, a right-click opens its menu, and so does a
-  // right-click on the pane's part of the title bar.
+  // right-click on the header's empty part.
   fake.clearCalls();
-  await page.click('.title-pane .subtab[data-item="w2"]');
+  await page.click('.pane-header .subtab[data-item="w2"]');
   await fake.waitForCall('ShowItem', (a) => a[0] === 'compact' && a[1] === 'w2');
   await settle(page);
-  await page.click('.title-pane .subtab[data-item="w1"]', { button: 'right' });
+  await page.click('.pane-header .subtab[data-item="w1"]', { button: 'right' });
   await page.waitForSelector('#window-menu');
   assert.equal(await page.evaluate(() => window.bench.store.ui.menu.itemId), 'w1');
   await page.keyboard.press('Escape');
   await page.waitForSelector('#window-menu', { state: 'detached' });
-  await page.click('.title-pane', { button: 'right', position: { x: 4, y: 12 } });
+  const empty = await page.evaluate(() => {
+    const strip = document.querySelector('.pane-header .subtabs').getBoundingClientRect();
+    const last = document.querySelector('.pane-header .subtab:last-child').getBoundingClientRect();
+    return { x: Math.round((last.right + strip.right) / 2 - strip.left), y: Math.round(strip.height / 2) };
+  });
+  await page.click('.pane-header .subtabs', { button: 'right', position: empty });
   await page.waitForSelector('#window-menu');
   await page.keyboard.press('Escape');
   await page.waitForSelector('#window-menu', { state: 'detached' });
 
   // + adds to the tab's focused pane.
   fake.clearCalls();
-  await page.click('.title-pane .add-btn');
+  await page.click('.pane-header .add-btn');
   await fake.waitForCall('AddOptions', (a) => a[0] === 'p1');
   await page.waitForSelector('.palette');
   await page.keyboard.press('Escape');
   await page.waitForSelector('.palette', { state: 'detached' });
 
-  // A sub-tab in the title bar is dragged as in a pane's header.
+  // A sub-tab is dragged to another tab as from any pane's header.
   fake.clearCalls();
-  await page.dragAndDrop('.title-pane .subtab[data-item="w1"]', '.tab[data-index="2"]');
+  await page.dragAndDrop('.pane-header .subtab[data-item="w1"]', '.tab[data-index="2"]');
   await fake.waitForLowered();
   assert.deepEqual(fake.callsTo('MoveItemToTab').map((c) => c.args), [['w1', 2]]);
 });
 
-test('in the "tabs" view, the shown sub-tab in the title bar has room for its × too', async (t) => {
-  const w = tabsView();
-  const long = 'A very long window title that goes on and on, well past any sensible width for a sub-tab';
-  w.items.w1.title = long;
-  w.items.w2.title = long;
-  const { page, fake, close } = await openBench({ world: w, viewport: { width: 1440, height: 800 } });
-  t.after(close);
-  await redraw(page, fake);
-  // Cut short, a sub-tab there is 220 pt wide, and the shown one 22 pt
-  // more, with its title ending clear of its ×.
-  const got = await page.$$eval('.title-pane .subtab', (els) => els.map((el) => {
-    const title = el.querySelector('.subtab-title');
-    return [el.dataset.item, el.getAttribute('aria-selected'), Math.round(el.getBoundingClientRect().width),
-      title.getBoundingClientRect().right <= el.querySelector('.close-cross').getBoundingClientRect().left];
-  }));
-  assert.deepEqual(got, [['w1', 'true', 242, true], ['w2', 'false', 220, false]]);
-});
-
-test('the "tabs" view\'s title bar stays one row from 640 by 480 to 1470 by 919, with each strip scrolling on its own', async (t) => {
+test('in the "tabs" view, the tabs and the sub-tabs each have a row of their own from 640 by 480 to 1470 by 919', async (t) => {
   const w = tabsView();
   // Research has four windows.
   w.current = 2;
@@ -204,31 +192,45 @@ test('the "tabs" view\'s title bar stays one row from 640 by 480 to 1470 by 919,
     await redraw(page, fake);
     const got = await page.evaluate(() => {
       const box = (sel) => document.querySelector(sel).getBoundingClientRect();
-      const strip = document.querySelector('.title-pane .subtabs');
+      const tabs = document.querySelector('#titlebar .tabs');
+      const strip = document.querySelector('.pane-header .subtabs');
       return {
         title: Math.round(box('#titlebar').height),
-        tabs: box('#titlebar .tabs').width,
-        strip: strip.getBoundingClientRect().width,
+        // Every tab shows its whole name: the tabs don't share their row.
+        tabsFit: tabs.scrollWidth <= tabs.clientWidth,
+        names: Array.from(tabs.querySelectorAll('.tab-name'), (el) => el.scrollWidth <= el.clientWidth),
+        below: box('.pane-header').top >= box('#titlebar').bottom,
+        // Whether each sub-tab shows its whole title, and how wide it is.
+        subtabs: Array.from(strip.querySelectorAll('.subtab'), (el) => {
+          const title = el.querySelector('.subtab-title');
+          return [title.scrollWidth <= title.clientWidth, Math.round(el.getBoundingClientRect().width)];
+        }),
         overflows: strip.scrollWidth > strip.clientWidth,
-        clear: box('.title-pane').right <= box('.titlebar-end').left,
-        after: box('.title-pane').left >= box('#titlebar .new-tab').right,
       };
     });
     const at = width + ' by ' + height;
-    assert.equal(got.title, 39, at + ': one row');
-    assert.ok(got.tabs > 100 && got.strip > 100, at + ': both strips have room: ' + JSON.stringify(got));
-    assert.ok(got.clear && got.after, at + ': the pane\'s part sits between + and the controls');
-    if (width <= 900) assert.equal(got.overflows, true, 'the sub-tabs scroll at ' + width + ' points');
+    assert.equal(got.title, 39, at + ': the title bar is one row');
+    assert.equal(got.tabsFit, true, at + ': the tabs fit');
+    assert.deepEqual(got.names, [true, true, true], at + ': each tab shows its whole name');
+    assert.equal(got.below, true, at + ': the sub-tabs are below the title bar');
+    // From half a MacBook's screen up, every sub-tab shows its whole
+    // title; in the smallest window, they're cut short, but none is
+    // narrower than a sub-tab goes.
+    if (width >= 735) assert.deepEqual(got.subtabs.map(([whole]) => whole), [true, true, true, true], at + ': ' + JSON.stringify(got));
+    else assert.ok(got.subtabs.every(([, w]) => w >= 96), at + ': ' + JSON.stringify(got));
+    // With the row to themselves, Research's four sub-tabs fit even at
+    // 640 pt, cut short, rather than scroll.
+    assert.equal(got.overflows, false, at + ': the sub-tabs fit');
   }
-  // The shown sub-tab is kept in view in the title bar too.
-  await page.setViewportSize({ width: 900, height: 600 });
+  // The shown sub-tab is kept in view.
+  await page.setViewportSize({ width: 640, height: 480 });
   await redraw(page, fake);
   fake.world.compactShown[2] = 'w10';
   await redraw(page, fake);
   const shown = await page.evaluate(() => {
-    const s = document.querySelector('.title-pane .subtabs').getBoundingClientRect();
-    const r = document.querySelector('.title-pane .subtab[aria-selected="true"]').getBoundingClientRect();
-    return [document.querySelector('.title-pane .subtab[aria-selected="true"]').dataset.item, r.left >= s.left - 0.5 && r.right <= s.right + 0.5];
+    const s = document.querySelector('.pane-header .subtabs').getBoundingClientRect();
+    const r = document.querySelector('.pane-header .subtab[aria-selected="true"]').getBoundingClientRect();
+    return [document.querySelector('.pane-header .subtab[aria-selected="true"]').dataset.item, r.left >= s.left - 0.5 && r.right <= s.right + 0.5];
   });
   assert.deepEqual(shown, ['w10', true]);
 });
@@ -237,8 +239,8 @@ test('with the status bar hidden, a slim title bar stays one row with its notes,
   const w = tabsView({ showStatusBar: false });
   const { page, fake, close } = await openBench({ world: w, viewport: { width: 640, height: 480 } });
   t.after(close);
-  // Comms and Research show one pane, whose sub-tabs and controls are in
-  // the title bar; Code stacks its panes. Slack's pane has a host chip too.
+  // Comms and Research show one pane, and Code stacks its panes. The
+  // title bar has only the tabs and its controls in each.
   for (const current of [0, 2, 1]) {
     for (const [width, height] of [[640, 480], [735, 925]]) {
       for (const notes of [['attention'], ['notices'], ['attention', 'notices']]) {
@@ -254,8 +256,7 @@ test('with the status bar hidden, a slim title bar stays one row with its notes,
         await redraw(page, fake);
         const got = await page.evaluate(() => {
           const box = (sel) => document.querySelector(sel).getBoundingClientRect();
-          const pane = document.querySelector('.title-pane');
-          const last = pane ? pane.lastElementChild : document.querySelector('#titlebar .new-tab');
+          const last = document.querySelector('#titlebar .new-tab');
           return {
             title: Math.round(box('#titlebar').height),
             notes: Array.from(document.querySelectorAll('#titlebar .title-note'), (el) => [el.dataset.action, el.innerText, el.getAttribute('aria-label')]),
@@ -300,7 +301,7 @@ test('with the status bar hidden, the notes keep their words in a title bar 1,00
   }
 });
 
-test('with the status bar hidden, a toast in the "tabs" view sits after the pane\'s part of the title bar', async (t) => {
+test('with the status bar hidden, a toast in the "tabs" view sits after the tabs\' + in the title bar', async (t) => {
   const w = tabsView({ showStatusBar: false });
   const { page, fake, close } = await openBench({ world: w, viewport: { width: 1470, height: 919 } });
   t.after(close);
@@ -312,7 +313,7 @@ test('with the status bar hidden, a toast in the "tabs" view sits after the pane
     const toast = box('#toast');
     const title = box('#titlebar');
     return {
-      after: toast.left >= box('.title-pane').right,
+      after: toast.left >= box('#titlebar .new-tab').right,
       before: toast.right <= box('.titlebar-end').left,
       centred: Math.abs((toast.top + toast.bottom) / 2 - (title.top + (title.height - 1) / 2)) <= 1,
       height: toast.height,
@@ -396,7 +397,7 @@ test('under pane_headers = "auto", a pane with one app window has no header, and
 test('while splits are hidden, Jump to…\'s "Show side by side" changes to the wide layout', async (t) => {
   const { page, fake, close } = await openBench({ world: tabsView() });
   t.after(close);
-  const shown = await page.getAttribute('#titlebar [data-action="menu"]', 'data-item');
+  const shown = await page.getAttribute('.pane-header [data-action="menu"]', 'data-item');
   await page.click('[data-action="open-palette"]');
   await page.keyboard.type('side by side');
   assert.equal(await page.locator('.palette-item').count(), 1);
@@ -416,9 +417,9 @@ test('Window Options… in Jump to… opens below the ⋯ button of a pane with 
   await page.keyboard.press('Enter');
   await page.waitForSelector('#window-menu');
   const m = await page.evaluate(() => window.bench.store.ui.menu);
-  const shown = await page.getAttribute('#titlebar [data-action="menu"]', 'data-item');
+  const shown = await page.getAttribute('.pane-header [data-action="menu"]', 'data-item');
   assert.deepEqual([m.itemId, m.shownIn, m.opener], [shown, 'compact', 'menu-compact']);
-  const button = await page.locator('#titlebar [data-action="menu"]').boundingBox();
+  const button = await page.locator('.pane-header [data-action="menu"]').boundingBox();
   const menu = await page.locator('#window-menu').boundingBox();
   assert.ok(Math.abs(menu.y - (button.y + button.height + 4)) <= 1, 'the menu is below the button');
   // Escape puts the focus on the button, as for a menu it opened.
@@ -497,7 +498,7 @@ test('in the app, Settings says the title bar changes height only for a density 
     'Roomy tabs, sub-tabs, and buttons, with pane headers 40 points tall. The title bar changes height when Bench next opens.');
 });
 
-test('in the compact density, scroll bars fit below the sub-tabs, in the panes and the title bar alike, and move nothing', async (t) => {
+test('in the compact density, scroll bars fit below the sub-tabs, in the panes and the "tabs" view\'s pane alike, and move nothing', async (t) => {
   const w = world({ density: 'compact' }, { current: 2 });
   // Brave's pane has more windows than fit.
   for (let i = 0; i < 8; i++) {
@@ -531,7 +532,7 @@ test('in the compact density, scroll bars fit below the sub-tabs, in the panes a
       clear: r.bottom <= strip.bottom - bar('.subtabs'),
     };
   });
-  for (const [label, screenWidth] of [['panes', 2560], ['title bar', 1512]]) {
+  for (const [label, screenWidth] of [['panes', 2560], ['"tabs" view', 1512]]) {
     fake.world.screenWidth = screenWidth;
     fake.world.settings.scrollBars = 'never';
     await redraw(page, fake);
@@ -543,6 +544,6 @@ test('in the compact density, scroll bars fit below the sub-tabs, in the panes a
     assert.deepEqual({ ...now, bar: null, clear: null }, { ...before, bar: null, clear: null }, label + ': nothing moved');
     assert.equal(now.bar, 3, label + ': a 3 pt bar');
     assert.equal(now.clear, true, label + ': clear of the sub-tabs');
-    if (screenWidth === 1512) assert.equal(now.header, null, 'the "tabs" view has no pane header');
+    if (screenWidth === 1512) assert.equal(now.header[1], 33, 'the "tabs" view\'s pane has a header, as tall as the compact density\'s');
   }
 });

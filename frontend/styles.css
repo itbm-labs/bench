@@ -171,14 +171,14 @@
    sets, with smaller sub-tabs and buttons, and a thinner scroll bar under a
    strip, which still fits below its sub-tabs. The title bar has a density
    of its own (data-title-bar), since in the app it matches the native title
-   bar that the window was made with, and its sub-tabs and buttons, in the
-   "tabs" view, follow it: a title bar 38 pt tall and a 1 pt line, as tall
-   as the compact native title bar, so that the traffic lights stay
-   centred in it. */
+   bar that the window was made with, and the scroll bar under its tabs
+   follows it: a title bar 38 pt tall and a 1 pt line, as tall as the
+   compact native title bar, so that the traffic lights stay centred in
+   it. */
 body[data-density="compact"] { --subtab-height: 26px; --header-btn: 24px; --strip-bar: 3px; }
-.titlebar { --subtab-height: 30px; --header-btn: 28px; --strip-bar: 4px; }
+.titlebar { --strip-bar: 4px; }
 body[data-title-bar="compact"] { --title-pad: 4px; --tab-height: 30px; --title-control: 28px; }
-body[data-title-bar="compact"] .titlebar { --subtab-height: 26px; --header-btn: 24px; --strip-bar: 3px; }
+body[data-title-bar="compact"] .titlebar { --strip-bar: 3px; }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; }
@@ -295,10 +295,10 @@ kbd { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); 
 .is-app .titlebar { padding-left: var(--traffic-room); --wails-draggable: drag; }
 .is-app .titlebar button,
 .is-app .titlebar input { --wails-draggable: no-drag; }
-/* Nor do a tab and a sub-tab there, even one being renamed, which isn't a
-   button: a double-click on a tab renames it, rather than zoom the window
-   as a double-click on the title bar does. */
-.is-app .titlebar :is(.tab, .subtab) { --wails-draggable: no-drag; }
+/* Nor does a tab there, even one being renamed, which isn't a button: a
+   double-click on a tab renames it, rather than zoom the window as a
+   double-click on the title bar does. */
+.is-app .titlebar .tab { --wails-draggable: no-drag; }
 .traffic { display: flex; gap: 8px; padding-right: 8px; }
 .traffic span { width: 12px; height: 12px; border-radius: 50%; }
 .traffic span:nth-child(1) { background: #FF5F57; }
@@ -432,26 +432,6 @@ body.dragging-subtab .new-tab.drop-target,
 .title-note:hover, .title-note[aria-expanded="true"] { background: var(--warning-wash-strong); }
 .title-note:active { background: var(--warning-wash-strong); border-color: var(--warning); }
 .title-note svg { flex: 0 0 auto; }
-/* In the "tabs" view, the one pane's sub-tabs, +, and other controls sit
-   in the title bar after the tabs' +, in place of the pane's header. The
-   sub-tabs scroll on their own, as the tabs do; each of the two strips
-   takes what room there is, up to its whole width. */
-.title-pane {
-  flex: 1 1 160px; min-width: 0; max-width: max-content;
-  display: flex; align-items: center; gap: 6px;
-  padding-left: 10px; border-left: 1px solid var(--line);
-  --subtab-rest: var(--bg-chrome);
-}
-.title-pane .subtab { --subtab-max: 220px; }
-.title-pane .host-sub { max-width: 160px; }
-/* Beside the pane's part, the tabs start smaller, and take two parts in
-   three of the room that's left, while the pane's part starts with room
-   for its controls and some sub-tabs, so that the title bar stays one row
-   in a window as narrow as Bench's smallest, 640 pt, or half a laptop's
-   screen. */
-.titlebar:has(> .title-pane) .tabs { flex: 2 1 100px; }
-.titlebar > .title-pane { flex-basis: 240px; }
-
 /* ---------- Strips of tabs and sub-tabs ---------- */
 /* An end of a strip with more to show fades out (data-more, which
    strips.js sets). The mask's second layer keeps a scroll bar, if shown,
@@ -487,12 +467,6 @@ body.scroll-bars .subtabs {
   align-self: stretch; align-items: flex-start;
   padding-top: calc((var(--pane-header) - var(--subtab-height)) / 2);
 }
-/* The "tabs" view's sub-tabs in the title bar are placed as its tabs are. */
-body.scroll-bars .title-pane .subtabs {
-  align-self: center;
-  height: calc(var(--tab-height) + var(--strip-bar)); margin-bottom: calc(-1 * var(--strip-bar));
-  padding-top: calc((var(--tab-height) - var(--subtab-height)) / 2);
-}
 body.scroll-bars .tabs::-webkit-scrollbar, body.scroll-bars .subtabs::-webkit-scrollbar { height: var(--strip-bar); }
 body.scroll-bars .tabs::-webkit-scrollbar-track, body.scroll-bars .subtabs::-webkit-scrollbar-track { background: transparent; }
 body.scroll-bars .tabs::-webkit-scrollbar-thumb, body.scroll-bars .subtabs::-webkit-scrollbar-thumb {
@@ -501,7 +475,7 @@ body.scroll-bars .tabs::-webkit-scrollbar-thumb, body.scroll-bars .subtabs::-web
 body.scroll-bars .tabs::-webkit-scrollbar-thumb:hover, body.scroll-bars .subtabs::-webkit-scrollbar-thumb:hover { background: var(--text-faint); }
 /* In the app, pressing the tab strip's bar scrolls the strip rather than
    moving the window, as the rest of the title bar does. */
-.is-app.scroll-bars .titlebar :is(.tabs, .subtabs)[data-more] { --wails-draggable: no-drag; }
+.is-app.scroll-bars .titlebar .tabs[data-more] { --wails-draggable: no-drag; }
 
 /* ---------- Permission banner ---------- */
 .banner {
@@ -539,9 +513,6 @@ body.resizing-column, body.resizing-column * { cursor: row-resize !important; -w
   container-type: inline-size;
 }
 .pane[data-focused="true"] { border-color: var(--accent); }
-/* The "tabs" view's pane has its header in the title bar, and reaches up to
-   it: the title bar's line is its top edge. */
-.pane[data-header="title-bar"] { border-top-color: transparent; border-top-left-radius: 0; border-top-right-radius: 0; }
 .pane-header {
   flex: 0 0 auto;
   display: flex; align-items: center; gap: 6px;
@@ -855,8 +826,7 @@ body.is-terminal-window.file-drop-target-active .term-host::after {
   content: ""; position: absolute; inset: 0; z-index: 13; pointer-events: none; border-radius: 6px;
   background: var(--accent-wash); border: 2px solid var(--accent);
 }
-.pane-header.file-drop-target-active,
-.title-pane.file-drop-target-active { background: var(--accent-wash); box-shadow: inset 0 0 0 2px var(--accent); }
+.pane-header.file-drop-target-active { background: var(--accent-wash); box-shadow: inset 0 0 0 2px var(--accent); }
 /* The band of a coloured tab's pane header (decision 74) moves down below
    the frame while files are over the header, so that both show and they
    never touch: the frame is on top of the background, and would cover the
@@ -1771,8 +1741,7 @@ body.is-acknowledgements {
   .term-host.file-drop-target-active::after,
   .pane-body.file-drop-target-active::after,
   body.is-terminal-window.file-drop-target-active .term-host::after { border-width: 3px; }
-  .pane-header.file-drop-target-active,
-  .title-pane.file-drop-target-active { box-shadow: inset 0 0 0 3px var(--accent); }
+  .pane-header.file-drop-target-active { box-shadow: inset 0 0 0 3px var(--accent); }
   .pane[data-colour] > .pane-header.file-drop-target-active { background-position: 12px 4px; }
   .new-tab.file-drop-target-active { outline-width: 2px; }
 }

@@ -346,9 +346,9 @@ test('in a full strip, the shown sub-tab is as narrow as the others, with its ×
 });
 
 test('whether a strip of sub-tabs is full depends on its width, not on whether it was full before', async (t) => {
-  // The "tabs" view's pane, in the title bar, with Slack shown: its host
-  // shrinks with the sub-tabs, so the strip is a little narrower without
-  // the shown sub-tab's slot for its ×, which a full strip takes away.
+  // The "tabs" view's pane, with Slack shown and its host in the header
+  // beside the sub-tabs. A full strip takes away the shown sub-tab's slot
+  // for its ×, which mustn't make it fit again at the same width.
   const world = defaultWorld({ screenWidth: 1512, current: 0 });
   world.items.w1.host = 'a-very-long-workspace-name.enterprise.app.slack.com';
   const p1 = find(world.tabs[0].root, 'p1');
@@ -365,13 +365,13 @@ test('whether a strip of sub-tabs is full depends on its width, not on whether i
   const full = async (width) => {
     await page.setViewportSize({ width, height: 800 });
     await settle(page, 30);
-    return page.$eval('.title-pane .subtabs', (el) => 'more' in el.dataset);
+    return page.$eval('.pane[data-pane-id="compact"] .subtabs', (el) => 'more' in el.dataset);
   };
   // Narrow the window until the strip is full.
   let width = 1400;
   while (!(await full(width))) {
     width -= 8;
-    assert.ok(width > 900, 'the strip is full by 900 points');
+    assert.ok(width > 640, 'the strip is full by 640 points, Bench\'s narrowest');
   }
   // Then, point by point, narrow it from a little wider and widen it back:
   // each width gives the same answer either way.

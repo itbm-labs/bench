@@ -176,7 +176,7 @@ function paneStrip() {
   const d = (store.view && store.view.display) || {};
   const id = d.compact ? 'compact' : d.focus;
   const own = id ? document.querySelector('.subtabs[data-scroll="subtabs-' + CSS.escape(id) + '"]') : null;
-  return own && members(own).length ? own : document.querySelector('#titlebar .subtabs, #panes .subtabs');
+  return own && members(own).length ? own : document.querySelector('#panes .subtabs');
 }
 
 // rovingKeys handles a key on a tab, sub-tab, or radio button, and reports

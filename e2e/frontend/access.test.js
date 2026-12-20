@@ -387,7 +387,7 @@ test('in the "tabs" view, ⌘T in a terminal opens the new one in the terminal\'
   world.tabs[1].smallScreens = 'tabs';
   const { page, fake, close } = await openBench({ world });
   t.after(close);
-  await page.click('#titlebar .subtab[data-item="w5"]');
+  await page.click('.pane[data-pane-id="compact"] .subtab[data-item="w5"]');
   await fake.waitForCall('ShowItem');
   await page.waitForSelector('.pane[data-pane-id="compact"] .xterm');
   await page.click('.pane[data-pane-id="compact"] .xterm');

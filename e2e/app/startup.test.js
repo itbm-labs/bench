@@ -25,13 +25,14 @@ test('the default tabs come from the default config, with the demo windows in pl
   // shortcuts in their tooltips. Comms has its unread total too, from the
   // counts in its pages' titles, and Research Brave's Dock badge
   // (unread.test.js), which a screen reader reads after the name. Comms
-  // shows its windows' sub-tabs beside it, in the "tabs" view, with their
-  // counts, so it has no pill of its own.
+  // shows its windows' sub-tabs, with their counts, in the "tabs" view's
+  // pane header, below the title bar.
   const tabs = () => page.locator('#titlebar .tab').evaluateAll((els) => els.map((el) => [el.textContent, el.title]));
-  await page.waitForSelector('#titlebar .title-pane .subtab-unread');
+  await page.waitForSelector('.pane[data-pane-id="compact"] .pane-header .subtab-unread');
   await page.waitForSelector('#titlebar .tab[data-index="2"] .tab-unread');
+  assert.equal(await page.locator('#titlebar .subtab').count(), 0);
   assert.deepEqual(await tabs(), [
-    ['Comms, 15 unread', 'Comms (⌃⌥1)\n15 unread'], ['Code', 'Code (⌃⌥2)'], ['Research4, 4 unread', 'Research (⌃⌥3)\n4 unread'],
+    ['Comms15, 15 unread', 'Comms (⌃⌥1)\n15 unread'], ['Code', 'Code (⌃⌥2)'], ['Research4, 4 unread', 'Research (⌃⌥3)\n4 unread'],
   ]);
 
   const v = await setScreen(page, 'monitor');

@@ -1415,10 +1415,10 @@ through these before each release, and after changes to `internal/mac`,
       is after its title, not over it; in a pane of 15 sub-tabs, which
       scrolls, its × is over the end of its title, and the strip doesn't
       flicker as it scrolls. In the `tabs` view, with a web page's host
-      beside the sub-tabs in the title bar, resize the window a point at a
-      time around the width where the sub-tabs start to scroll, narrower
-      and then wider: at each width, they scroll or not, and the shown
-      sub-tab's × is after or over its title, the same both ways.
+      beside the sub-tabs in the pane's header, resize the window a point
+      at a time around the width where the sub-tabs start to scroll,
+      narrower and then wider: at each width, they scroll or not, and the
+      shown sub-tab's × is after or over its title, the same both ways.
 - [ ] Dragging a sub-tab to a tab out of view, with the window raised and
       not: hold it near the right end of the tab strip, which scrolls until
       the last tab shows, tints the tab under the pointer as it passes, and
@@ -1461,8 +1461,8 @@ through these before each release, and after changes to `internal/mac`,
       the title bar and traffic lights stay as they were. Quit and open
       Bench: the title bar is the standard one. Unplugging a monitor that
       Bench opened on doesn't change it either.
-- [ ] In the compact title bar, clicks on the tabs, the sub-tabs, and the
-      buttons still act while another app is active (decision 12's
+- [ ] In the compact title bar, clicks on the tabs and the buttons still
+      act while another app is active (decision 12's
       pass-through), the free space still moves and zooms the window, and
       the traffic lights still close, minimise, and zoom it.
 - [ ] Compact pane headers: with docked windows in two panes, each pane's
@@ -1472,14 +1472,14 @@ through these before each release, and after changes to `internal/mac`,
       pane with more sub-tabs than fit shows a 3-point bar below them, and
       nothing moves.
 - [ ] The "tabs" view on a laptop (Comms in the example config, with
-      **Compact** chosen at the right of the title bar): the
-      pane's sub-tabs, **+**, and **⋯** are in the title bar after the
-      tabs, and the docked window reaches up to the title bar's line, with
-      no header and no gap above it. Click a sub-tab to show its window,
-      drag one onto another tab, and right-click one, and the empty space
-      beside them, for the window's menu, which opens above the docked
-      window. At 640 by 480 points, the tabs and the sub-tabs each scroll on
-      their own, and nothing wraps onto a second row.
+      **Compact** chosen at the right of the title bar): the title bar has
+      only the tabs, and the pane's sub-tabs, **+**, and **⋯** are in its
+      header below, with the docked window just below the header. Click a
+      sub-tab to show its window, drag one onto another tab, and
+      right-click one, and the empty space beside them, for the window's
+      menu, which opens above the docked window. At 640 by 480 points, the
+      tabs show their whole names, and the sub-tabs are cut short or
+      scroll in their own row.
 - [ ] **Hide the sub-tab row when a pane holds one app window**, with
       real apps: tick it in Settings, with one Obsidian (or Zed) window in
       a pane and three Brave windows in another. Obsidian's pane loses its
@@ -2796,9 +2796,10 @@ Decision 53. On macOS 14 or later.
       925 points, and Bench doesn't stop it at a larger size. Within a
       second, the status bar reads **Auto: compact**, and its tooltip
       "chosen for a window 735 pt wide", or near that. Research shows one
-      pane with sub-tabs in the title bar. The title bar's tabs, **+**,
-      sub-tabs, layout button, and Jump to… all show, the strips scroll,
-      and nothing covers the traffic lights. Open Tab properties, Settings,
+      pane, with its sub-tabs in its header below the title bar, each with
+      its whole title. The title bar's tabs, **+**, layout button, and
+      Jump to… all show, each tab with its whole name, and nothing covers
+      the traffic lights. Open Tab properties, Settings,
       the add dialog, the jump palette, and the welcome guide: each fits
       in the half, with its buttons in view.
 - [ ] **Show side by side there**: in Research, show a Brave window, and

@@ -127,24 +127,25 @@ test('the edges of a pane\'s body still split it, and the indicator stays on the
   assert.equal(fake.callsTo('MoveItemAt').length, 0);
 });
 
-test('in the "tabs" view, a sub-tab dragged along the title bar\'s strip goes between sub-tabs', async (t) => {
-  // Research, on a laptop's screen: one pane, its four windows in the
-  // title bar.
+test('in the "tabs" view, a sub-tab dragged along its pane\'s strip goes between sub-tabs', async (t) => {
+  // Research, on a laptop's screen: one pane, with its four windows as
+  // sub-tabs in its header.
   const { page, fake, close } = await openBench({ world: defaultWorld({ screenWidth: 1512, current: 2 }) });
   t.after(close);
   await settle(page);
   fake.clearCalls();
-  assert.deepEqual(await order(page, '.title-pane'), ['w7', 'w8', 'w9', 'w10']);
-  await press(page, await at(page, '.title-pane .subtab[data-item="w7"]'));
-  await moveTo(page, await at(page, '.title-pane .subtab[data-item="w9"]', 0.8));
+  const strip = '.pane[data-pane-id="compact"] .pane-header';
+  assert.deepEqual(await order(page, strip), ['w7', 'w8', 'w9', 'w10']);
+  await press(page, await at(page, strip + ' .subtab[data-item="w7"]'));
+  await moveTo(page, await at(page, strip + ' .subtab[data-item="w9"]', 0.8));
   await page.waitForSelector(CARET + '[data-kind="subtab"]');
   const caret = await box(page, '.drop-caret');
-  const bar = await box(page, '#titlebar');
-  assert.ok(caret.y >= bar.y && caret.y + caret.height <= bar.y + bar.height, 'the caret is in the title bar');
+  const bar = await box(page, strip);
+  assert.ok(caret.y >= bar.y && caret.y + caret.height <= bar.y + bar.height, 'the caret is in the pane\'s header');
   await page.mouse.up();
   await fake.waitForLowered();
   assert.deepEqual(fake.callsTo('MoveItemAt').map((c) => c.args), [['w7', 2, 'compact', 3]]);
-  await page.waitForFunction(() => [...document.querySelectorAll('.title-pane .subtab')].map((el) => el.dataset.item).join() === 'w8,w9,w7,w10');
+  await page.waitForFunction((sel) => [...document.querySelectorAll(sel + ' .subtab')].map((el) => el.dataset.item).join() === 'w8,w9,w7,w10', strip);
 });
 
 test('dragging a tab along the title bar moves it, with a caret of its own', async (t) => {

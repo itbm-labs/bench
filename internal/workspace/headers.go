@@ -9,11 +9,12 @@ import (
 
 // This file has how much room Bench's own chrome takes: the density, which
 // sizes the title bar, pane headers, tabs, and sub-tabs, and which panes
-// have a header at all. The "tabs" view's one pane never has one: its
-// sub-tabs are in the title bar. With pane_headers = "auto", a pane that
-// shows one App window, with nothing to report, has none either, so that
-// the app's own title bar stands in for it, unless the pane is zoomed: its
-// header says so, and shows every pane again when clicked.
+// have a header at all. Every pane has one, the "tabs" view's one pane
+// too, so that its sub-tabs have a row of their own below the tabs. With
+// pane_headers = "auto", a pane that shows one App window, with nothing to
+// report, has none, so that the app's own title bar stands in for it,
+// unless the pane is zoomed: its header says so, and shows every pane again
+// when clicked.
 
 const (
 	// headerShowDelay is how long a pane without its header must have
@@ -31,6 +32,10 @@ const (
 // paneHeader is whether a pane goes without its header, under
 // pane_headers = "auto", as last arranged.
 type paneHeader struct {
+	// tab is the tab the pane was drawn in. Every tab's "tabs" view has
+	// a pane of the same ID (layout.CompactPaneID), so what one tab's
+	// decided mustn't pass to another's.
+	tab    *Tab
 	hidden bool
 	// since is when the pane began to want the other way, or zero while it
 	// wants what it has.
@@ -107,12 +112,12 @@ func (e *Engine) nothingToReportLocked(it *Item, frame layout.Rect) bool {
 	return false
 }
 
-// headerHiddenLocked reports whether a displayed pane goes without its
-// header, as last arranged. A pane that doesn't show one App window any more
-// has its header straight away, before it's arranged again.
-func (e *Engine) headerHiddenLocked(n *layout.Node) bool {
+// headerHiddenLocked reports whether a displayed pane of tab t goes without
+// its header, as last arranged. A pane that doesn't show one App window any
+// more has its header straight away, before it's arranged again.
+func (e *Engine) headerHiddenLocked(t *Tab, n *layout.Node) bool {
 	st, ok := e.headers[n.ID]
-	return ok && st.hidden && e.soleAppLocked(n) != nil
+	return ok && st.tab == t && st.hidden && e.soleAppLocked(n) != nil
 }
 
 // updateHeadersLocked decides which of the displayed panes go without their
@@ -122,10 +127,11 @@ func (e *Engine) headerHiddenLocked(n *layout.Node) bool {
 // does a pane that doesn't show one App window. Otherwise a header comes
 // back only once its pane has had something to report for headerShowDelay,
 // and goes only once it has had nothing for headerHideDelay; a timer
-// arranges the tab again then.
+// arranges the tab again then. The "tabs" view's pane counts as any other:
+// it goes without its header when the whole tab is one App window.
 func (e *Engine) updateHeadersLocked(d display) bool {
 	changed := false
-	if e.cfg.Settings.PaneHeaders != config.PaneHeadersAuto || d.compact || d.zoomed {
+	if e.cfg.Settings.PaneHeaders != config.PaneHeadersAuto || d.zoomed {
 		for _, st := range e.headers {
 			changed = changed || st.hidden
 		}
@@ -139,12 +145,16 @@ func (e *Engine) updateHeadersLocked(d display) bool {
 		id := g.node.ID
 		drawn[id] = true
 		st, seen := e.headers[id]
+		if seen && st.tab != d.tab {
+			// Another tab's "tabs" view drew a pane of this ID.
+			st, seen = paneHeader{}, false
+		}
 		was := st.hidden
 		it := e.soleAppLocked(g.node)
 		want := it != nil && e.nothingToReportLocked(it, g.frame)
 		switch {
 		case !seen || it == nil:
-			st = paneHeader{hidden: want}
+			st = paneHeader{tab: d.tab, hidden: want}
 		case want == st.hidden:
 			st.since = time.Time{}
 		default:
@@ -160,7 +170,7 @@ func (e *Engine) updateHeadersLocked(d display) bool {
 					wait = left
 				}
 			} else {
-				st = paneHeader{hidden: want}
+				st = paneHeader{tab: d.tab, hidden: want}
 			}
 		}
 		changed = changed || st.hidden != was

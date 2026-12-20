@@ -16,14 +16,13 @@ import { edgeScroll, stopEdgeScroll } from './strips.js';
 
 // Where a dragged sub-tab lands follows one rule, which Go holds too, for
 // when it finds drop targets itself (layout.DropAt, and decision 38 in
-// architecture.md). Over a strip of sub-tabs, which is a pane's header, or
-// in the "tabs" view its part of the title bar, it goes between two
-// sub-tabs, where the caret shows, and never splits the pane. Over a
-// pane's body, it splits the pane at an edge, in the outer quarter on that
-// side, or joins the pane in the middle. Over a tab, it moves the window to
-// that tab, and over the tabs' +, or the free space in the title bar
-// just after it, to a new tab of its own. A dragged tab goes between two
-// tabs.
+// architecture.md). Over a strip of sub-tabs, which is a pane's header, it
+// goes between two sub-tabs, where the caret shows, and never splits the
+// pane. Over a pane's body, it splits the pane at an edge, in the outer
+// quarter on that side, or joins the pane in the middle. Over a tab, it
+// moves the window to that tab, and over the tabs' +, or the free space in
+// the title bar just after it, to a new tab of its own. A dragged tab goes
+// between two tabs.
 
 function splitsDisabled() {
   const d = store.view && store.view.display;
@@ -227,7 +226,7 @@ function targetAt(x, y) {
   if (newTabAt(el, x, y)) return { newTab: true };
   const tabEl = el.closest('[data-drop-tab]');
   if (tabEl) return { tabEl };
-  const head = el.closest('.pane-header, .title-pane');
+  const head = el.closest('.pane-header');
   if (head) {
     const strip = head.querySelector('.subtabs');
     const holder = head.closest('[data-pane-id]');
