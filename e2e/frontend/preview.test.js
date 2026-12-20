@@ -61,6 +61,22 @@ test('in the app, hovering calls ShowPreview with the sub-tab\'s rectangle, and 
   assert.equal(fake.callsTo('HidePreview').length, 1);
 });
 
+test('in the app, a preview hides when the page is hidden', async (t) => {
+  const { page, fake, close } = await openBench({ world: defaultWorld({ livePreviews: true, screenRecording: true }) });
+  t.after(close);
+  await page.hover('.subtab[data-item="w4"]');
+  await fake.waitForCall('ShowPreview');
+  // The pointer stays on the sub-tab, so only the page going away hides
+  // the preview.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await fake.waitForCall('HidePreview');
+  await settle(page);
+  assert.equal(fake.callsTo('HidePreview').length, 1);
+});
+
 test('in the app, previews need Screen Recording, and Settings says how to grant it', async (t) => {
   const { page, fake, close } = await openBench({ world: defaultWorld({ livePreviews: true, screenRecording: false }) });
   t.after(close);

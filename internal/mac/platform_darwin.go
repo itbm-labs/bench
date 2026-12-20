@@ -1044,13 +1044,20 @@ func (p *Platform) FocusWindowUI(window string) {
 // capture that fails shows nothing. It returns an error wrapping
 // platform.ErrNoWindow for a window that doesn't exist, and an error for a
 // window when Bench doesn't have Screen Recording permission (it doesn't
-// ask; ScreenRecordingAllowed does).
+// ask; ScreenRecordingAllowed does). A sub-tab's preview (an anchor with
+// an area) hides by itself when the pointer leaves the sub-tab
+// (previewHoverArea).
 func (p *Platform) ShowPreview(target platform.PreviewTarget, anchor layout.Rect) error {
 	content := p.ContentFrame()
 	if content.W <= 0 || content.H <= 0 {
 		return errors.New("showing a preview: Bench has no window")
 	}
-	panel := GlobalFromAppKit(previewFrame(anchor, content), primaryHeight(p.Screens()))
+	ph := primaryHeight(p.Screens())
+	panel := GlobalFromAppKit(previewFrame(anchor, content), ph)
+	hover := previewHoverArea(anchor, content)
+	if hover.W > 0 && hover.H > 0 {
+		hover = GlobalFromAppKit(hover, ph)
+	}
 	ctitle := C.CString(target.Title)
 	defer C.free(unsafe.Pointer(ctitle))
 	switch {
@@ -1066,14 +1073,16 @@ func (p *Platform) ShowPreview(target platform.PreviewTarget, anchor layout.Rect
 		}
 		cw, ch := captureSize(w.Frame.W, w.Frame.H)
 		C.benchPreviewShowWindow(C.uint32_t(target.Window), ctitle,
-			C.double(panel.X), C.double(panel.Y), C.double(panel.W), C.double(panel.H), C.int(cw), C.int(ch))
+			C.double(panel.X), C.double(panel.Y), C.double(panel.W), C.double(panel.H),
+			C.double(hover.X), C.double(hover.Y), C.double(hover.W), C.double(hover.H), C.int(cw), C.int(ch))
 	case target.WebViewID != "":
 		if !p.hasWebView(target.WebViewID) {
 			return fmt.Errorf("previewing web view %q: there's no such web view", target.WebViewID)
 		}
 		cid := C.CString(target.WebViewID)
 		defer C.free(unsafe.Pointer(cid))
-		C.benchPreviewShowWeb(cid, ctitle, C.double(panel.X), C.double(panel.Y), C.double(panel.W), C.double(panel.H))
+		C.benchPreviewShowWeb(cid, ctitle, C.double(panel.X), C.double(panel.Y), C.double(panel.W), C.double(panel.H),
+			C.double(hover.X), C.double(hover.Y), C.double(hover.W), C.double(hover.H))
 	default:
 		return errors.New("showing a preview: no window or web view to show")
 	}

@@ -2880,8 +2880,10 @@ keeps the new pane.
 ## Live previews
 
 With live previews on, hovering over an inactive sub-tab for a moment shows
-a small, live picture of its window, with its title. In the jump palette,
-the window you select or hover over shows its preview beside the palette.
+a small, live picture of its window, with its title. The preview closes
+when the pointer leaves the sub-tab, also when the pointer goes directly
+into a docked window. In the jump palette, the window you select or hover
+over shows its preview beside the palette.
 
 Previews are off until you turn on **Show live previews of windows** in
 [Settings](#settings), because they need Screen Recording permission. When

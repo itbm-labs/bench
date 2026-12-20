@@ -202,10 +202,18 @@ function onOut(e) {
   if (source === 'subtab') hidePreview();
 }
 
-// installPreviews listens for hovering over sub-tabs and palette rows.
+// installPreviews listens for hovering over sub-tabs and palette rows. A
+// preview also hides when the page loses the keyboard, or is hidden. The
+// pointer can leave a sub-tab with no mouseout, straight into a docked
+// window, which covers Bench's window: in the app, the native panel
+// watches the pointer for that (internal/mac/preview_darwin.m).
 export function installPreviews() {
   document.addEventListener('mouseover', onOver);
   document.addEventListener('mouseout', onOut);
   document.addEventListener('mousedown', hidePreview, true);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hidePreview();
+  });
   window.addEventListener('blur', hidePreview);
+  window.addEventListener('pagehide', hidePreview);
 }
