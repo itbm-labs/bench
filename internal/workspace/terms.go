@@ -206,7 +206,7 @@ func (e *Engine) applyTermEventLocked(ev termEvent) {
 			e.goneTerminals = append(e.goneTerminals, e.itemViewLocked(it, ti, pane))
 		}
 		e.removeItemLocked(it)
-		if ti == e.model.Current {
+		if e.isShownLocked(ti) {
 			e.arrangeLocked(arrangeOpts{})
 		}
 		return

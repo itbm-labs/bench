@@ -101,6 +101,7 @@ func (e *Engine) snapshotLocked() (*config.State, int) {
 	st.Ran = e.clk.Now()
 	st.Screen = e.lastScreen
 	st.PreferredScreen = e.preferred
+	st.ScreenTabs = maps.Clone(e.screenTabs)
 	st.Dialogs = maps.Clone(e.dialogs)
 	if e.updates != (config.UpdatesState{}) {
 		updates := e.updates

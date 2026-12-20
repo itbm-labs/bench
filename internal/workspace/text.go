@@ -58,6 +58,7 @@ var (
 	errWindowsGone     = errors.New("Those windows have closed.")
 	errNoWindows       = errors.New("Tick at least one window.")
 	errNoPane          = errors.New("There's no such pane.")
+	errMainKeepsTab    = errors.New("Bench's main window needs a tab of its own. Move another tab to its display first.")
 	errNoSplit         = errors.New("There's no such split.")
 	errNotInPane       = errors.New("That window isn't in that pane.")
 	errNotInTab        = errors.New("That window isn't in that tab.")
@@ -205,6 +206,9 @@ func errCantGoBackTo(name string) error {
 
 // errNoTab says there's no tab at index i (counting from 0).
 func errNoTab(i int) error { return fmt.Errorf("There's no tab %d.", i+1) }
+
+// errNoScreen refuses a display that isn't connected (decision 79).
+func errNoScreen(name string) error { return fmt.Errorf("%s isn't connected.", name) }
 
 // errNoTabNamed says there's no tab with a name.
 func errNoTabNamed(name string) error { return fmt.Errorf("There's no tab called %s.", name) }

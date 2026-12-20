@@ -61,9 +61,11 @@ func (e *Engine) seenLocked(it *Item) bool {
 	if !active && !e.inCurrentTabLocked(e.activeApp) {
 		return false
 	}
-	for _, g := range e.displayLocked().panes {
-		if g.node.Active == it.ID {
-			return true
+	for _, d := range e.displaysLocked() {
+		for _, g := range d.panes {
+			if g.node.Active == it.ID {
+				return true
+			}
 		}
 	}
 	return false

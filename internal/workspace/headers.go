@@ -50,9 +50,15 @@ func densityFor(setting string, class layout.SizeClass) string {
 	return config.DensityStandard
 }
 
-// densityLocked returns the density in use now.
+// densityLocked returns the density in use now in the main window.
 func (e *Engine) densityLocked() string {
-	return densityFor(e.cfg.Settings.Density, e.sizeClassLocked())
+	return e.densityInLocked(nil)
+}
+
+// densityInLocked returns the density in use now in a window: the main
+// window, for nil, or a display's window, by its size class.
+func (e *Engine) densityInLocked(w *benchWin) string {
+	return densityFor(e.cfg.Settings.Density, e.sizeClassInLocked(w))
 }
 
 // titleBarLocked returns the density of Bench's title bar. In the app, the
@@ -116,16 +122,16 @@ func (e *Engine) headerHiddenLocked(n *layout.Node) bool {
 }
 
 // updateHeadersLocked decides which of the displayed panes go without their
-// header, under pane_headers = "auto", before the current tab is arranged,
-// and reports whether any header has come or gone. A pane drawn for the
+// header, under pane_headers = "auto", before the tabs that Bench's windows
+// show are arranged, and reports whether any header has come or gone. A pane drawn for the
 // first time since its tab was last shown gets what it wants at once, and so
 // does a pane that doesn't show one App window. Otherwise a header comes
 // back only once its pane has had something to report for headerShowDelay,
 // and goes only once it has had nothing for headerHideDelay; a timer
 // arranges the tab again then.
-func (e *Engine) updateHeadersLocked(d display) bool {
+func (e *Engine) updateHeadersLocked(ds ...display) bool {
 	changed := false
-	if e.cfg.Settings.PaneHeaders != config.PaneHeadersAuto || d.compact || d.zoomed {
+	if e.cfg.Settings.PaneHeaders != config.PaneHeadersAuto {
 		for _, st := range e.headers {
 			changed = changed || st.hidden
 		}
@@ -135,7 +141,20 @@ func (e *Engine) updateHeadersLocked(d display) bool {
 	now := e.clk.Now()
 	var wait time.Duration
 	drawn := map[string]bool{}
-	for _, g := range d.panes {
+	var panes []paneGeom
+	every := map[string]bool{}
+	for _, d := range ds {
+		// A tab shown as one pane, or with a pane zoomed, has every
+		// header.
+		if !d.compact && !d.zoomed {
+			panes = append(panes, d.panes...)
+			continue
+		}
+		for _, g := range d.panes {
+			every[g.node.ID] = true
+		}
+	}
+	for _, g := range panes {
 		id := g.node.ID
 		drawn[id] = true
 		st, seen := e.headers[id]
@@ -167,8 +186,9 @@ func (e *Engine) updateHeadersLocked(d display) bool {
 		e.headers[id] = st
 	}
 	// A tab that's shown again starts afresh.
-	for id := range e.headers {
+	for id, st := range e.headers {
 		if !drawn[id] {
+			changed = changed || (every[id] && st.hidden)
 			delete(e.headers, id)
 		}
 	}

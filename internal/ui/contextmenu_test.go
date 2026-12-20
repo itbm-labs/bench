@@ -232,7 +232,7 @@ func TestContextMenuShow(t *testing.T) {
 	var at []opened
 	choice, late := "", time.Duration(0)
 	var fail error
-	c = &contextMenu{menu: application.NewMenu(), wait: 100 * time.Millisecond, open: func(x, y int) error {
+	c = &contextMenu{menu: application.NewMenu(), wait: 100 * time.Millisecond, open: func(_ string, x, y int) error {
 		at = append(at, opened{x, y})
 		if fail != nil {
 			return fail
@@ -311,7 +311,7 @@ func TestContextMenuOneAtATime(t *testing.T) {
 	release := make(chan struct{})
 	opens := make(chan int, 2)
 	n := 0
-	c := &contextMenu{menu: application.NewMenu(), wait: time.Millisecond, open: func(x, y int) error {
+	c := &contextMenu{menu: application.NewMenu(), wait: time.Millisecond, open: func(_ string, x, y int) error {
 		n++
 		opens <- n
 		if n == 1 {

@@ -187,7 +187,10 @@ func (e *Engine) handleWebEvent(ev platform.Event) {
 		// The user clicked in the page, which has the keyboard focus now:
 		// its pane is focused.
 		m := e.model
-		if ti, p := m.Where(it.ID); ti == m.Current && p != nil {
+		if ti, p := m.Where(it.ID); p != nil && e.isShownLocked(ti) {
+			// The page may be in another of Bench's windows, which the
+			// user is in now (decision 79).
+			e.useWindowLocked(e.winOfTabLocked(m.Tab(ti)))
 			e.newFocusLocked()
 			if t := m.CurrentTab(); t.Focus != p.ID || p.Active != it.ID {
 				m.Show(it.ID)
@@ -329,7 +332,7 @@ func (e *Engine) onWindowMoved(ev platform.Event) {
 		}
 		return
 	}
-	if ti, _ := e.model.Where(it.ID); ti != e.model.Current {
+	if ti, _ := e.model.Where(it.ID); !e.isShownLocked(ti) {
 		return
 	}
 	cur, err := e.p.Window(id)
@@ -544,7 +547,13 @@ func (e *Engine) followFocusLocked(it *Item, ev platform.Event, fresh bool) bool
 	if m.IsFloating(it.ID) {
 		return false
 	}
-	if ti, _ := m.Where(it.ID); ti != m.Current {
+	ti, _ := m.Where(it.ID)
+	if ti != m.Current && e.isShownLocked(ti) {
+		// Its tab shows in another of Bench's windows, which the user is
+		// in now (decision 79).
+		e.useWindowLocked(e.winOfTabLocked(m.Tab(ti)))
+	}
+	if ti != m.Current {
 		return e.followOtherTabLocked(it, ti, ev)
 	}
 	// Showing the item can change what's displayed even when it's already
@@ -873,7 +882,7 @@ func (e *Engine) scheduleScreenSettleLocked(screens bool) {
 		changed := e.displaysChanged
 		e.displaysChanged = false
 		was := e.screen
-		e.screen = e.p.ScreenOfWindow()
+		e.screen, e.screens = e.p.ScreenOfWindow(), e.p.Screens()
 		across := e.screensSettledLocked(changed, was)
 		e.refillLocked()
 		if across && !e.benchHidden {

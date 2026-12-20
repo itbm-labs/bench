@@ -28,6 +28,6 @@ func folderChooser(*application.App, func() *application.WebviewWindow) func(sta
 
 // menuShower returns nil: the browser preview has no native menus, so its
 // frontend draws Bench's menus in HTML.
-func menuShower(*application.App, func() *application.WebviewWindow) func(menu workspace.Menu) (string, error) {
+func menuShower(*application.App, func(string) *application.WebviewWindow) func(menu workspace.Menu) (string, error) {
 	return nil
 }

@@ -3450,6 +3450,49 @@ display that the check starts on.
       soon as it shows: Bench ends up on the laptop's screen, filling it,
       not part way or un-zoomed.
 
+### Tabs on another display
+
+Decision 79. Use a MacBook and an external monitor, with Bench on the
+laptop's screen and three tabs or more. Run Bench with `BENCH_DEBUG=1`.
+
+- [ ] **Move a tab**: right-click a tab and choose **Move to Display ▸**
+      the monitor. Bench opens a window that fills the monitor, below the
+      menu bar, with no title bar. The tab shows there, and leaves the
+      main window's strip. The toast says "Moved" and the tab and monitor
+      names, with **Undo**, and `config.toml` has the tab's `screen`.
+      **Undo** puts the tab back, and the monitor's window closes.
+- [ ] **Both at once**: with a tab on each display, the docked windows,
+      web pages, and terminals of both tabs show at the same time, each in
+      its pane. Drag a docked window's title bar into a pane on the other
+      display: it docks there. Live previews of the monitor's sub-tabs show
+      under the sub-tab.
+- [ ] **The window you're in**: click in the monitor's window, then press
+      the jump shortcut: the palette opens there. Click in the main window
+      and press it again: it opens in the main window. A tab shortcut for a
+      tab on the monitor shows it there, with the keyboard in its focused
+      pane. **Next Tab** goes through the tabs of the window you're in.
+- [ ] **Menus and dialogs**: in the monitor's window, open a tab's menu, a
+      sub-tab's **⋯** menu, Tab properties, and Settings. Each shows on the
+      monitor, over its docked windows, and the main window stays as it is.
+- [ ] **The main window keeps a tab**: try to move the main window's last
+      tab to the monitor. The toast says the main window needs a tab of its
+      own, and nothing moves.
+- [ ] **Unplug and plug in**: unplug the monitor, as when you leave a dock.
+      Its window closes, its tabs join the main window's strip, and the
+      toast says the monitor isn't connected. Plug it in again: the window
+      opens on the monitor again with its tabs and the tab it showed, and
+      the toast says they're back.
+- [ ] **Quit and open**: quit Bench with a tab on the monitor, and open it
+      again: the monitor's window opens with the tab it showed. Quit with
+      the monitor unplugged, open Bench, then plug it in: the tab goes to
+      the monitor.
+- [ ] **Bench on the monitor**: drag the main window to the monitor. The
+      monitor's tabs join the main window, and the monitor's window closes,
+      with no toast. Drag it back: the window opens again.
+- [ ] **How it looks**: the monitor's window in light and dark, with
+      **Increase contrast** on; ⌘W in the monitor's window doesn't close
+      it; Mission Control shows it on the monitor's desktop.
+
 ### Native menus
 
 Decision 71. Use the example config, with Bench filling a monitor, Brave

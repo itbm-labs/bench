@@ -383,6 +383,22 @@ func (f *fakeEngine) SetOverlay(open bool) error { return f.record("SetOverlay",
 func (f *fakeEngine) ShowPreview(itemID string, anchor layout.Rect) error {
 	return f.record("ShowPreview", itemID, anchor)
 }
+func (f *fakeEngine) UseWindow(key string) error { return f.record("UseWindow", key) }
+func (f *fakeEngine) ReadyWindow(key string) (workspace.View, error) {
+	return workspace.View{}, f.record("ReadyWindow", key)
+}
+func (f *fakeEngine) SetWindowPaneArea(key string, area layout.Rect) error {
+	return f.record("SetWindowPaneArea", key, area)
+}
+func (f *fakeEngine) SetWindowOverlay(key string, open bool) error {
+	return f.record("SetWindowOverlay", key, open)
+}
+func (f *fakeEngine) ShowWindowPreview(window, itemID string, anchor layout.Rect) error {
+	return f.record("ShowWindowPreview", window, itemID, anchor)
+}
+func (f *fakeEngine) MoveTabToScreen(index int, screen string) error {
+	return f.record("MoveTabToScreen", index, screen)
+}
 func (f *fakeEngine) HidePreview() error            { return f.record("HidePreview") }
 func (f *fakeEngine) RequestAccessibility() error   { return f.record("RequestAccessibility") }
 func (f *fakeEngine) RequestScreenRecording() error { return f.record("RequestScreenRecording") }

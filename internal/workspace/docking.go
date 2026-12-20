@@ -80,6 +80,10 @@ type dropTarget struct {
 	pane  string
 	zone  layout.Zone
 	guide platform.DropGuide
+	// win is the window that shows the pane: a display's window, or nil
+	// for the main window, and tab the tab that it shows.
+	win *benchWin
+	tab *Tab
 }
 
 // noteFrontLocked records the window in front, which View.Front shows if
@@ -466,7 +470,9 @@ func (e *Engine) onWindowDropped(ev platform.Event) {
 	if !ok || target.pane != armed || !e.dockableLocked(d) {
 		return
 	}
-	t := e.model.CurrentTab()
+	// The user is in the window that they dropped it on now.
+	e.useWindowLocked(target.win)
+	t := target.tab
 	p := t.Pane(target.pane)
 	if target.pane == layout.CompactPaneID {
 		p = t.FocusedPane()
@@ -486,32 +492,34 @@ func (e *Engine) onWindowDropped(ev platform.Event) {
 
 // dropTargetAtLocked returns where the window key, named as View.Front
 // names it, would go if dropped with the pointer at a point, in global
-// coordinates: the displayed pane of the current tab under the pointer, and
-// the zone on it, as layout.DropAt finds for a sub-tab dragged there, the
-// header joining the pane as its middle does. A pane splits only if it
-// holds another window, as dockLocked does, and never in the "tabs" view.
-// It reports false when the pointer isn't over a pane.
+// coordinates: the displayed pane under the pointer, in any of Bench's
+// windows, and the zone on it, as layout.DropAt finds for a sub-tab
+// dragged there, the header joining the pane as its middle does. A pane
+// splits only if it holds another window, as dockLocked does, and never in
+// the "tabs" view. It reports false when the pointer isn't over a pane.
 func (e *Engine) dropTargetAtLocked(key string, at platform.Point) (dropTarget, bool) {
-	content := e.p.ContentFrame()
-	if content.W <= 0 || content.H <= 0 {
-		return dropTarget{}, false
-	}
-	x, y := at.X-content.X, at.Y-content.Y
-	d := e.displayLocked()
-	for _, g := range d.panes {
-		f := g.frame
-		if x < f.X || x >= f.X+f.W || y < f.Y || y >= f.Y+f.H {
+	// The pane may be in any of Bench's windows (decision 79).
+	for _, d := range e.displaysLocked() {
+		content := e.contentOfLocked(d.win)
+		if content.W <= 0 || content.H <= 0 || d.tab == nil {
 			continue
 		}
-		splits := !d.compact && e.holdsOtherLocked(d.tab, g.node, key)
-		zone := layout.DropAt(f, g.header, x, y, splits).Zone
-		global := func(r layout.Rect) layout.Rect {
-			return layout.Rect{X: content.X + r.X, Y: content.Y + r.Y, W: r.W, H: r.H}
+		x, y := at.X-content.X, at.Y-content.Y
+		for _, g := range d.panes {
+			f := g.frame
+			if x < f.X || x >= f.X+f.W || y < f.Y || y >= f.Y+f.H {
+				continue
+			}
+			splits := !d.compact && e.holdsOtherLocked(d.tab, g.node, key)
+			zone := layout.DropAt(f, g.header, x, y, splits).Zone
+			global := func(r layout.Rect) layout.Rect {
+				return layout.Rect{X: content.X + r.X, Y: content.Y + r.Y, W: r.W, H: r.H}
+			}
+			return dropTarget{pane: g.node.ID, zone: zone, win: d.win, tab: d.tab, guide: platform.DropGuide{
+				Pane: global(f), Body: global(g.body), Target: global(dropArea(g.body, zone)),
+				Zone: string(zone), Splits: splits, Label: dropLabel(zone),
+			}}, true
 		}
-		return dropTarget{pane: g.node.ID, zone: zone, guide: platform.DropGuide{
-			Pane: global(f), Body: global(g.body), Target: global(dropArea(g.body, zone)),
-			Zone: string(zone), Splits: splits, Label: dropLabel(zone),
-		}}, true
 	}
 	return dropTarget{}, false
 }

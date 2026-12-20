@@ -3,6 +3,7 @@
 // app, Go shows a native panel fed by ScreenCaptureKit; the browser preview
 // draws the prototype's placeholder instead.
 
+import { WINDOW } from './bridge.js';
 import { actLatest, isDemo, store } from './state.js';
 import { contentRect, esc, itemOf, windowElement } from './util.js';
 import { placeholderFor } from './placeholders.js';
@@ -63,9 +64,11 @@ function display(itemId, anchor) {
   shownItem = itemId;
   if (!isDemo()) {
     nativeShown = true;
-    actLatest('preview', 'ShowPreview', itemId, {
-      x: Math.round(anchor.x), y: Math.round(anchor.y), w: Math.round(anchor.w), h: Math.round(anchor.h),
-    });
+    const rect = { x: Math.round(anchor.x), y: Math.round(anchor.y), w: Math.round(anchor.w), h: Math.round(anchor.h) };
+    // A display's window's page says which window the anchor is in
+    // (decision 79).
+    if (WINDOW) actLatest('preview', 'ShowWindowPreview', WINDOW, itemId, rect);
+    else actLatest('preview', 'ShowPreview', itemId, rect);
     return;
   }
   const el = document.getElementById('preview');

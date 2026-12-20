@@ -105,6 +105,12 @@ type Emitter interface {
 	// the first view, and whenever that changes. In the browser preview it
 	// does nothing: the frontend follows the View's appearance.
 	Appearance(appearance string)
+	// ScreenWindows tells the shell which displays' windows Bench has
+	// (decision 79): it opens a window for each that it hasn't opened, moves
+	// each to fill its frame, and closes the windows that aren't listed. It's
+	// sent once Bench starts, and whenever the windows change. In the
+	// browser preview it does nothing: the demo bar opens each window's page.
+	ScreenWindows(wins []ScreenWindow)
 }
 
 // VSCodeServer is a running `code serve-web` (vscode.Server).
@@ -388,7 +394,12 @@ type Engine struct {
 	// the user to allow it (Platform.LoginItemNeedsApproval).
 	loginApproval bool
 	firstRun      bool
-	overlay       bool
+	// overlay is set while any of Bench's windows is raised for a menu,
+	// dialog, or drag that its page draws: mainRaised says whether the main
+	// window is, and each display's window says whether it is
+	// (noteOverlayLocked).
+	overlay    bool
+	mainRaised bool
 	// menus counts the native menus open (ShowMenu), which raise nothing,
 	// but close if another app becomes active (menuOrDialogLocked).
 	menus int
@@ -450,6 +461,27 @@ type Engine struct {
 	recent  []*Tab
 	hold    *holdState
 	holds   int
+	// wins are the displays' own windows, in the order of the tabs that
+	// first belong to them, placed where each tab shows: in one of wins,
+	// or in the main window, for nil. active is the window that the user
+	// is in, which shows the current tab: one of wins, or nil for the main
+	// window. mainTab is the tab that the main window shows. screenTabs
+	// holds the tab that each display's window last showed, by the
+	// display's name, which state.json saves, and away the displays whose
+	// windows closed as they went away, until they come back. lastWins is
+	// what the shell was last told of the windows, once winsSent (see
+	// displays.go).
+	// screens are the connected displays, as they last settled, as screen
+	// is the main window's.
+	screens    []platform.Screen
+	wins       []*benchWin
+	placed     map[*Tab]*benchWin
+	active     *benchWin
+	mainTab    *Tab
+	screenTabs map[string]string
+	away       map[string]bool
+	lastWins   []ScreenWindow
+	winsSent   bool
 	// filled is whether Bench's window filled its screen when the screens
 	// were last settled, for it to fill the screen again after they change
 	// (see refillLocked); refillOnShow is set when they changed while the
@@ -572,7 +604,7 @@ type Engine struct {
 	quiet    map[string]time.Time              // Apps whose focus events are Bench's own until then, by lower-case bundle ID.
 	redocks  map[platform.WindowID]redockTries // When Bench put back windows their apps moved, and where to.
 	sizedAt  time.Time                         // When the user last resized the panes, by a divider or a window's edge, not by the keys.
-	webShown map[string]layout.Rect
+	webShown map[string]webPlace
 	webMade  map[string]bool
 	// preloadTimer loads the next page kept running in the background
 	// that has no web view yet, once preloading is set by the first
@@ -750,7 +782,7 @@ func New(opts Options) (*Engine, error) {
 		e.openAtLogin, _ = opts.LoginItem.IsEnabled()
 		e.loginApproval = !e.openAtLogin && e.p.LoginItemNeedsApproval()
 	}
-	e.screen = e.p.ScreenOfWindow()
+	e.screen, e.screens = e.p.ScreenOfWindow(), e.p.Screens()
 	e.screenRec = e.p.ScreenRecordingAllowed(false)
 	e.screenRecAtStart = e.screenRec
 	e.scrollBars = e.p.ScrollBarsShown()
@@ -816,7 +848,7 @@ func newEngine(opts Options) *Engine {
 		quiet:        map[string]time.Time{},
 		minimised:    map[string]time.Time{},
 		redocks:      map[platform.WindowID]redockTries{},
-		webShown:     map[string]layout.Rect{},
+		webShown:     map[string]webPlace{},
 		webMade:      map[string]bool{},
 		preloadTried: map[string]bool{},
 		webKept:      map[string]bool{},
@@ -921,6 +953,7 @@ func (e *Engine) loadModel() error {
 			e.loadAppStates(st.Apps, st.Ran)
 			e.lastScreen = st.Screen
 			e.preferred = st.PreferredScreen
+			e.screenTabs = st.ScreenTabs
 			if e.preferred == nil && st.Screen != nil {
 				// A file from before decision 70: the display that Bench was
 				// last on is the one it was chosen for.
@@ -1400,5 +1433,6 @@ func (nopEmitter) MoveToScreen(layout.Rect, bool)         {}
 func (nopEmitter) Quit()                                  {}
 func (nopEmitter) Relaunch()                              {}
 func (nopEmitter) Appearance(string)                      {}
+func (nopEmitter) ScreenWindows([]ScreenWindow)           {}
 
 func (nopEmitter) CheckShortcuts(map[string]string) []ShortcutView { return nil }

@@ -711,6 +711,18 @@ func (f *Fake) SetRaised(raised bool) {
 	f.raised = raised
 }
 
+// SetWindowRaised records whether a display's window is raised (see
+// WindowRaised).
+func (f *Fake) SetWindowRaised(window string, raised bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.logLocked(Call{Method: "SetWindowRaised", Arg: window + " " + strconv.FormatBool(raised)})
+	if f.winRaised == nil {
+		f.winRaised = map[string]bool{}
+	}
+	f.winRaised[window] = raised
+}
+
 // ShowWebView records a web view as shown at frame, creating it on first
 // use. A later call with a different view updates the recorded view. With
 // SetWebPages, it sends a WebURL event for a new web view's address, or a
@@ -1134,6 +1146,16 @@ func (f *Fake) FocusUI() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.logLocked(Call{Method: "FocusUI"})
+	f.focusedWebView = ""
+	f.active = ""
+}
+
+// FocusWindowUI records that Bench gave a display's window's own UI the
+// keyboard focus, as FocusUI does.
+func (f *Fake) FocusWindowUI(window string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.logLocked(Call{Method: "FocusWindowUI", Arg: window})
 	f.focusedWebView = ""
 	f.active = ""
 }

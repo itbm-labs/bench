@@ -11,9 +11,12 @@ import (
 	"github.com/itbm/bench/internal/windows"
 )
 
-// display is the current tab as it's drawn: the displayed tree, after the
-// small-screen setting, with each pane's frame and body.
+// display is a tab as one of Bench's windows draws it: the displayed tree,
+// after the small-screen setting, with each pane's frame and body.
 type display struct {
+	// win is the window: a display's window, or nil for the main window
+	// (decision 79).
+	win     *benchWin
 	tab     *Tab
 	class   layout.SizeClass
 	compact bool // The "tabs" view: one pane holding every item.
@@ -54,6 +57,25 @@ func (e *Engine) sizeClassLocked() layout.SizeClass {
 	return e.autoClass
 }
 
+// sizeClassInLocked returns the size class in use in a window: the main
+// window's, for nil (sizeClassLocked), or a display's window's, which
+// Auto chooses by its width as it does the main window's.
+func (e *Engine) sizeClassInLocked(w *benchWin) layout.SizeClass {
+	if w == nil {
+		return e.sizeClassLocked()
+	}
+	switch e.model.Mode {
+	case layout.ModeWide:
+		return layout.Wide
+	case layout.ModeCompact:
+		return layout.Compact
+	}
+	if w.autoClass == "" {
+		return layout.AutoSizeClass(e.winWidthLocked(w), e.cfg.Settings.CompactBelow, "")
+	}
+	return w.autoClass
+}
+
 // chooseSizeClassLocked has Auto choose the size class again for the
 // width of Bench's window as it is now, as every arrangement starts: as the
 // user resizes the window, tiles it, or fills the screen with it, and as it
@@ -77,6 +99,9 @@ func (e *Engine) chooseSizeClassLocked() {
 		was = ""
 	}
 	e.autoClass, e.autoBelow = layout.AutoSizeClass(e.contentWidthLocked(), below, was), below
+	for _, w := range e.wins {
+		w.autoClass = layout.AutoSizeClass(e.winWidthLocked(w), below, w.autoClass)
+	}
 }
 
 // contentWidthLocked returns the width of Bench's window's content area,
@@ -108,23 +133,42 @@ func (e *Engine) contentWidthLocked() float64 {
 	return e.screen.Frame.W
 }
 
-// isTabsView reports whether a tab is shown as one pane on this screen.
+// isTabsView reports whether a tab is shown as one pane in its window.
 func (e *Engine) isTabsView(t *Tab) bool {
-	return e.sizeClassLocked() == layout.Compact && t.SmallScreens == layout.Tabs
+	return e.sizeClassInLocked(e.winOfTabLocked(t)) == layout.Compact && t.SmallScreens == layout.Tabs
 }
 
 // displayLocked works out the current tab's displayed tree and geometry, as
-// Bench arranges it.
+// Bench arranges it in the active window.
 func (e *Engine) displayLocked() display {
-	return e.displayWithLocked(e.cfg.Settings.Gap, e.densityLocked())
+	return e.displayInLocked(e.active)
 }
 
-// displayWithLocked works out the current tab's displayed tree and
-// geometry with a gap between panes, and pane headers for a density in
-// use: the settings', or those that Settings previews (shownDisplayLocked).
-func (e *Engine) displayWithLocked(gap float64, density string) display {
-	t := e.model.CurrentTab()
-	d := display{tab: t, class: e.sizeClassLocked(), area: e.area, gap: gap}
+// displayInLocked works out the displayed tree and geometry of the tab
+// that a window shows: the main window, for nil, or a display's window.
+func (e *Engine) displayInLocked(w *benchWin) display {
+	return e.displayOfLocked(w, e.cfg.Settings.Gap, e.densityInLocked(w))
+}
+
+// displaysLocked returns what each of Bench's windows shows, as arranged:
+// the main window's tab first, then each display's window's.
+func (e *Engine) displaysLocked() []display {
+	out := []display{e.displayInLocked(nil)}
+	for _, w := range e.wins {
+		out = append(out, e.displayInLocked(w))
+	}
+	return out
+}
+
+// displayOfLocked works out the displayed tree and geometry of the tab
+// that a window shows, with a gap between panes, and pane headers for a
+// density in use. A zoom applies only to the current tab.
+func (e *Engine) displayOfLocked(w *benchWin, gap float64, density string) display {
+	t := e.tabInLocked(w)
+	d := display{win: w, tab: t, class: e.sizeClassInLocked(w), area: e.area, gap: gap}
+	if w != nil {
+		d.area = w.area
+	}
 	if e.opts.Headless {
 		d.area = e.screen.Visible
 	}
@@ -144,7 +188,7 @@ func (e *Engine) displayWithLocked(gap float64, density string) display {
 		shown = e.recentOfLocked(e.shownItemsLocked(t.ItemIDs()))
 	}
 	tree := e.shownTreeLocked(t)
-	if z := e.zoomedLocked(); z != nil {
+	if z := e.zoomedLocked(); z != nil && t == e.model.CurrentTab() {
 		// A zoomed pane fills the pane area on its own, with its own
 		// sub-tabs (see panes.go).
 		d.root, _, _ = layout.Find(tree, z.ID)
@@ -215,6 +259,7 @@ func (e *Engine) arrangeLocked(o arrangeOpts) {
 		return
 	}
 	e.noteArrangeStartLocked()
+	e.placeTabsLocked()
 	applied := false
 	e.chooseSizeClassLocked()
 	// refocus is set when the focused pane's window turns out to have been
@@ -222,14 +267,14 @@ func (e *Engine) arrangeLocked(o arrangeOpts) {
 	// arranged (see minimise.go).
 	refocus := false
 	for pass := 0; pass < 2; pass++ {
-		d := e.displayLocked()
-		if e.updateHeadersLocked(d) {
-			d = e.displayLocked()
+		ds := e.displaysLocked()
+		if e.updateHeadersLocked(ds...) {
+			ds = e.displaysLocked()
 		}
 		if manage := e.trusted && (!e.benchHidden || o.hidingBench); manage {
 			e.loadRunning()
 			e.noteWindowToolsLocked(false)
-			plan := e.planLocked(d, o)
+			plan := e.planLocked(ds, o)
 			if o.switching || o.hidingBench {
 				for _, app := range plan.Hide {
 					if !app.Hidden {
@@ -241,7 +286,7 @@ func (e *Engine) arrangeLocked(o arrangeOpts) {
 			applied = true
 			e.held.windows = max(e.held.windows, res.Touched)
 			e.noteApplyErrorsLocked(res)
-			changed, minimised := e.applyResultLocked(res, d)
+			changed, minimised := e.applyResultLocked(res, ds)
 			refocus = refocus || minimised
 			if changed {
 				continue // A window had gone; arrange the new tree once more.
@@ -250,15 +295,17 @@ func (e *Engine) arrangeLocked(o arrangeOpts) {
 			// room, can change which panes go without their header, at
 			// once or after a wait (see headers.go). Out of passes, the
 			// header timer docks for the change straight away.
-			if e.updateHeadersLocked(e.displayLocked()) {
+			if e.updateHeadersLocked(e.displaysLocked()...) {
 				if pass == 0 {
 					continue
 				}
 				e.checkHeadersLocked(e.clk.Now())
 			}
 		}
-		e.arrangeWebLocked(d)
-		e.startTerminalsLocked(d.tab)
+		e.arrangeWebLocked(ds...)
+		for _, d := range ds {
+			e.startTerminalsLocked(d.tab)
+		}
 		break
 	}
 	if applied {
@@ -307,23 +354,23 @@ func windowOf(it *Item) platform.Window {
 	return platform.Window{ID: it.WindowID, PID: it.pid, BundleID: it.BundleID, App: it.App, Title: it.Title}
 }
 
-// planLocked builds the windows manager's plan for the current tab, or, as
-// Bench's window is hidden, for no tab.
-func (e *Engine) planLocked(d display, o arrangeOpts) windows.Plan {
+// planLocked builds the windows manager's plan for the tabs that Bench's
+// windows show, or, as Bench's window is hidden, for no tab.
+func (e *Engine) planLocked(ds []display, o arrangeOpts) windows.Plan {
 	plan := windows.Plan{Screen: e.parkScreenLocked()}
-	if d.area.W > 0 && d.area.H > 0 && !o.hidingBench {
-		var offset layout.Rect
-		if !e.opts.Headless {
-			offset = e.p.ContentFrame()
+	// The manager raises each stack's windows in turn, and raising a
+	// window of the frontmost app can make it that app's focused window.
+	// So the focused pane's stack goes last, to keep the keyboard there:
+	// the active window's.
+	var focused []windows.Stack
+	for _, d := range ds {
+		if d.area.W <= 0 || d.area.H <= 0 || o.hidingBench {
+			continue
 		}
+		offset := e.contentOfLocked(d.win)
 		// While a pane is zoomed, the tab's other panes' windows go out
 		// of sight, as a pane's do while it shows a page or a terminal.
-		plan.Stacks = e.unshownStacksLocked(d)
-		// The manager raises each stack's windows in turn, and raising a
-		// window of the frontmost app can make it that app's focused
-		// window. So the focused pane's stack goes last, to keep the
-		// keyboard there.
-		var focused []windows.Stack
+		plan.Stacks = append(plan.Stacks, e.unshownStacksLocked(d)...)
 		for _, g := range d.panes {
 			if e.edgeHeldLocked(d, g) {
 				// The user is dragging the edge of its window: its windows
@@ -331,16 +378,30 @@ func (e *Engine) planLocked(d display, o arrangeOpts) windows.Plan {
 				continue
 			}
 			s := e.stackLocked(g, offset)
-			if g.node.ID == d.focus {
+			if g.node.ID == d.focus && d.win == e.active {
 				focused = append(focused, s)
 				continue
 			}
 			plan.Stacks = append(plan.Stacks, s)
 		}
-		plan.Stacks = append(plan.Stacks, focused...)
 	}
+	plan.Stacks = append(plan.Stacks, focused...)
 	e.planOthersLocked(&plan, o)
 	return plan
+}
+
+// contentOfLocked returns a window's content area, in global coordinates:
+// the main window's, for nil, as the platform reports it, or a display's
+// window's. Without a window of its own (bench arrange), the pane area is
+// in global coordinates already, so it's zero.
+func (e *Engine) contentOfLocked(w *benchWin) layout.Rect {
+	switch {
+	case e.opts.Headless:
+		return layout.Rect{}
+	case w != nil:
+		return w.content()
+	}
+	return e.p.ContentFrame()
 }
 
 // parkScreenLocked returns the screen Bench is on, with its frame as it is
@@ -407,24 +468,37 @@ func (e *Engine) planOthersLocked(plan *windows.Plan, o arrangeOpts) {
 		}
 		return ap
 	}
+	// The tabs that Bench's windows show count as the current tab: the
+	// main window's, and the displays' windows' (decision 79).
+	shownTabs := e.shownTabsLocked()
 	here := map[string]bool{}
-	for _, id := range m.CurrentTab().ItemIDs() {
-		here[id] = true
+	for _, t := range shownTabs {
+		for _, id := range t.ItemIDs() {
+			here[id] = true
+		}
 	}
-	for ti, t := range m.Tabs {
+	seen := map[string]bool{}
+	for _, t := range m.Tabs {
+		shown := slices.Contains(shownTabs, t)
 		for _, id := range t.ItemIDs() {
 			it := m.Items[id]
 			if it == nil || it.Kind != KindApp || it.WindowID == 0 {
 				continue
 			}
-			if ti != m.Current && here[id] {
-				continue // It's in the current tab too, which shows it.
+			if !shown && here[id] {
+				continue // It's in a shown tab too, which shows it.
+			}
+			if shown {
+				if seen[id] {
+					continue // Another shown tab has it already.
+				}
+				seen[id] = true
 			}
 			ap := note(it)
 			switch {
-			case ti == m.Current && o.hidingBench:
+			case shown && o.hidingBench:
 				ap.current = append(ap.current, it)
-			case ti == m.Current:
+			case shown:
 				ap.here = true
 				if it.Undocked {
 					plan.Unpark = append(plan.Unpark, windowOf(it))
@@ -439,9 +513,11 @@ func (e *Engine) planOthersLocked(plan *windows.Plan, o arrangeOpts) {
 		// window counts as here too. Opening a running app activates it,
 		// which would show it again, with its other tabs' windows, if it
 		// were hidden now; so it stays shown, and those windows are parked.
-		for _, id := range m.CurrentTab().ItemIDs() {
-			if it := m.Items[id]; it != nil && it.Kind == KindApp && it.WindowID == 0 && e.launchingNow(it.BundleID) {
-				note(it).here = true
+		for _, t := range shownTabs {
+			for _, id := range t.ItemIDs() {
+				if it := m.Items[id]; it != nil && it.Kind == KindApp && it.WindowID == 0 && e.launchingNow(it.BundleID) {
+					note(it).here = true
+				}
 			}
 		}
 	}
@@ -535,7 +611,7 @@ func (e *Engine) appsWithoutItemsLocked() []platform.App {
 // marked minimised, and left out of the stacks too. It reports whether the
 // panes' stacks changed, and whether such a window was what the focused
 // pane showed.
-func (e *Engine) applyResultLocked(res windows.Result, d display) (treeChanged, refocus bool) {
+func (e *Engine) applyResultLocked(res windows.Result, ds []display) (treeChanged, refocus bool) {
 	m := e.model
 	for _, wid := range slices.Sorted(maps.Keys(res.Status)) {
 		status := res.Status[wid]
@@ -556,7 +632,7 @@ func (e *Engine) applyResultLocked(res windows.Result, d display) (treeChanged, 
 				e.changed()
 			}
 		case windows.StatusNeedsRoom:
-			it.Status, it.StatusText = StatusNeedsRoom, needsRoomText(it.App, d.class == layout.Compact)
+			it.Status, it.StatusText = StatusNeedsRoom, needsRoomText(it.App, classOfItem(ds, it.ID) == layout.Compact)
 		case windows.StatusFullScreen:
 			it.Status, it.StatusText = StatusFullScreen, fullScreenText
 		case windows.StatusUnavailable:
@@ -583,6 +659,20 @@ func (e *Engine) applyResultLocked(res windows.Result, d display) (treeChanged, 
 	return treeChanged, refocus
 }
 
+// classOfItem returns the size class of the first display that shows an
+// item, or else the main window's.
+func classOfItem(ds []display, id string) layout.SizeClass {
+	for _, d := range ds {
+		if d.tab != nil && slices.Contains(d.tab.ItemIDs(), id) {
+			return d.class
+		}
+	}
+	if len(ds) == 0 {
+		return layout.Wide
+	}
+	return ds[0].class
+}
+
 // checkGoneLocked looks again for a window that Bench couldn't find while
 // its app was running: if it's still gone and the app still runs, the
 // window closed, so its item is removed. If the app has quit, AppTerminated
@@ -605,7 +695,7 @@ func (e *Engine) checkGoneLocked(wid platform.WindowID) {
 	default:
 		it.gone = false // It's back, or it can't be told yet.
 	}
-	if ti == e.model.Current {
+	if e.isShownLocked(ti) {
 		e.arrangeLocked(arrangeOpts{})
 	}
 	e.changed()
@@ -658,16 +748,25 @@ func (e *Engine) closeWebViewLocked(it *Item) {
 // it tells the platform which web views keep running while they're
 // hidden, and schedules the next page kept running in the background to
 // load, if one is waiting (see keeprunning.go).
-func (e *Engine) arrangeWebLocked(d display) {
+func (e *Engine) arrangeWebLocked(ds ...display) {
 	if e.opts.Headless {
 		return
 	}
-	want := map[string]layout.Rect{}
-	if !e.overlay && !e.benchHidden {
-		for _, g := range d.panes {
-			it := e.model.Items[g.node.Active]
-			if it != nil && it.Kind == KindWeb && !it.OwnWindow {
-				want[it.ID] = webFrame(it, g.body)
+	want := map[string]webPlace{}
+	if !e.benchHidden {
+		for _, d := range ds {
+			if e.raisedInLocked(d.win) {
+				continue
+			}
+			key := ""
+			if d.win != nil {
+				key = d.win.key
+			}
+			for _, g := range d.panes {
+				it := e.model.Items[g.node.Active]
+				if _, taken := want[g.node.Active]; it != nil && it.Kind == KindWeb && !it.OwnWindow && !taken {
+					want[it.ID] = webPlace{frame: webFrame(it, g.body), window: key}
+				}
 			}
 		}
 	}
@@ -678,25 +777,32 @@ func (e *Engine) arrangeWebLocked(d display) {
 		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(want)) {
-		body := want[id]
-		if shown, ok := e.webShown[id]; ok && shown == body {
+		pl := want[id]
+		if shown, ok := e.webShown[id]; ok && shown == pl {
 			continue
 		}
-		e.showWebLocked(e.model.Items[id], body)
+		e.showWebLocked(e.model.Items[id], pl)
 	}
 	e.keepWebViewsLocked()
 	e.preloadSoonLocked()
 }
 
-// showWebLocked shows a Web item's view at a frame, creating it on first
+// webPlace is where a Web item's view shows: its frame, in its window's
+// content coordinates, and its window, by key, or "" for the main window.
+type webPlace struct {
+	frame  layout.Rect
+	window string
+}
+
+// showWebLocked shows a Web item's view at a place, creating it on first
 // use. A VS Code for the Web item waits for the server.
-func (e *Engine) showWebLocked(it *Item, frame layout.Rect) {
+func (e *Engine) showWebLocked(it *Item, pl webPlace) {
 	address, ok := e.webAddressLocked(it)
 	if !ok {
 		return
 	}
-	view := platform.WebView{URL: address, Name: it.App, Profile: it.Profile, Zoom: it.Zoom}
-	if err := e.p.ShowWebView(it.ID, view, frame); err != nil {
+	view := platform.WebView{URL: address, Name: it.App, Profile: it.Profile, Zoom: it.Zoom, Window: pl.window}
+	if err := e.p.ShowWebView(it.ID, view, pl.frame); err != nil {
 		it.Status, it.StatusText = StatusMissing, "Bench couldn't show this page"
 		return
 	}
@@ -704,7 +810,7 @@ func (e *Engine) showWebLocked(it *Item, frame layout.Rect) {
 		it.Status, it.StatusText = StatusReady, ""
 	}
 	e.webMade[it.ID] = true
-	e.webShown[it.ID] = frame
+	e.webShown[it.ID] = pl
 }
 
 // webAddressLocked returns the address a Web item's view loads: the one it
@@ -820,7 +926,7 @@ func (e *Engine) focusNowLocked() bool {
 		if e.opts.Headless {
 			return false
 		}
-		e.p.FocusUI()
+		e.focusUILocked()
 		return true
 	}
 	switch it.Kind {
@@ -834,7 +940,7 @@ func (e *Engine) focusNowLocked() bool {
 		// keyboard now, under the lock, as Web and App items do: done later,
 		// it could undo a focus made after this one. The frontend then
 		// focuses the terminal itself.
-		e.p.FocusUI()
+		e.focusUILocked()
 		id := it.ID
 		e.later(func() { e.sendFocusTerminal(id, seq) })
 		return true

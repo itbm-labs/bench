@@ -271,8 +271,10 @@ func (e *Engine) CancelSplit(paneID string) error {
 		t.markCustom()
 		t.fixFocus()
 	}
-	if ti == m.Current {
+	if e.isShownLocked(ti) {
 		e.arrangeLocked(arrangeOpts{})
+	}
+	if ti == m.Current {
 		e.focusShownLocked()
 	}
 	e.changed()

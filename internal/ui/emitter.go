@@ -64,6 +64,13 @@ type shell interface {
 	// setAppearance gives Bench's windows the appearance setting: system,
 	// light, or dark. It mustn't wait for the main thread.
 	setAppearance(appearance string)
+	// screenWindows opens, moves, and closes the displays' windows, to be
+	// those listed (decision 79). It mustn't wait for the main thread.
+	screenWindows(wins []workspace.ScreenWindow)
+	// setActiveWindow notes the window that the user is in, which
+	// bringForward brings forward: a display's window, by its key, or the
+	// main window, for "".
+	setActiveWindow(key string)
 }
 
 // windowCommands are the bench:command names that need Bench's window in
@@ -144,6 +151,9 @@ func (em *emitter) emit(name string, data any) {
 // State sends a bench:state event with the view, and logs its new
 // notices.
 func (em *emitter) State(v workspace.View) {
+	if !em.closed.Load() {
+		em.shell.setActiveWindow(v.Active)
+	}
 	em.emit(eventState, v)
 	if em.viewFile != "" {
 		writeViewFile(em.viewFile, v)
@@ -318,6 +328,15 @@ func (em *emitter) Relaunch() {
 		return
 	}
 	em.shell.relaunch()
+}
+
+// ScreenWindows asks the shell to open, move, and close the displays'
+// windows, as Bench's tabs and the displays have changed (decision 79).
+func (em *emitter) ScreenWindows(wins []workspace.ScreenWindow) {
+	if em.closed.Load() {
+		return
+	}
+	em.shell.screenWindows(wins)
 }
 
 // Appearance gives Bench's windows the appearance setting, which their

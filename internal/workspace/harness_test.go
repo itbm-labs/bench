@@ -89,6 +89,8 @@ type recEmitter struct {
 	looks []string
 	// moves holds each MoveToScreen call.
 	moves []benchMove
+	// wins holds each ScreenWindows call's windows.
+	wins [][]ScreenWindow
 }
 
 // benchMove is a MoveToScreen call: where the shell was to move Bench's
@@ -318,6 +320,23 @@ func (r *recEmitter) appearances() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return slices.Clone(r.looks)
+}
+
+func (r *recEmitter) ScreenWindows(wins []ScreenWindow) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.wins = append(r.wins, slices.Clone(wins))
+}
+
+// screenWindows returns the windows of the last ScreenWindows call, and
+// how many calls there were.
+func (r *recEmitter) screenWindows() ([]ScreenWindow, int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.wins) == 0 {
+		return nil, 0
+	}
+	return slices.Clone(r.wins[len(r.wins)-1]), len(r.wins)
 }
 
 func (r *recEmitter) Relaunch() {
