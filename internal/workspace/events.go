@@ -592,6 +592,9 @@ func (e *Engine) followOtherTabLocked(it *Item, ti int, ev platform.Event) bool 
 	if e.benchHidden {
 		return false // The user is working outside Bench.
 	}
+	if e.cfg.Settings.FollowFocus == config.FollowOff || !e.stillFocusedLocked(it) || e.followLoopLocked(it) {
+		return false
+	}
 	switch e.cfg.Settings.FollowFocus {
 	case config.FollowSwitchTab:
 		m.Show(it.ID)
@@ -606,6 +609,50 @@ func (e *Engine) followOtherTabLocked(it *Item, ti int, ev platform.Event) bool 
 		}
 	}
 	return false
+}
+
+// stillFocusedLocked reports whether an item's window is still the focused
+// window of the frontmost app, as its focus event said. A busy app, such as
+// a browser playing a video, can report a focus late, after Bench has shown
+// another tab and the keyboard has gone elsewhere: following it then would
+// switch back to the tab the user has just left. A window that can't be read
+// isn't followed either.
+func (e *Engine) stillFocusedLocked(it *Item) bool {
+	cur, err := e.p.Window(it.WindowID)
+	if err != nil || !cur.Focused {
+		e.log.Debug("ignoring focus that has moved on", "window", it.WindowID, "item", it.ID, "error", err)
+		return false
+	}
+	return true
+}
+
+// followLoopLocked reports whether following focus to an item's window, in
+// another tab, would go on a loop, and so mustn't happen: following focus
+// has switched tabs, or moved a window here, followLoopLimit times in
+// followLoopSpan, or did so a moment ago and found a loop. An app can keep
+// giving the keyboard to its windows in different tabs as Bench shows and
+// parks them, so that each switch brings the next, and the screen flashes
+// between the tabs. Bench then stops following focus for followLoopPause,
+// and a toast says why. Otherwise it records the follow.
+func (e *Engine) followLoopLocked(it *Item) bool {
+	now := e.clk.Now()
+	if now.Before(e.followPaused) {
+		e.log.Debug("ignoring focus while following focus is paused", "window", it.WindowID, "item", it.ID)
+		return true
+	}
+	e.followed = slices.DeleteFunc(e.followed, func(at time.Time) bool { return now.Sub(at) >= followLoopSpan })
+	if len(e.followed) < followLoopLimit {
+		e.followed = append(e.followed, now)
+		return false
+	}
+	e.followed = nil
+	e.followPaused = now.Add(followLoopPause)
+	name := e.appName(it.BundleID)
+	e.log.Warn("focus kept moving between tabs; not following it for a while", "app", it.BundleID, "pause", followLoopPause)
+	msg := "Stopped following " + name + " to other tabs for a moment, because it kept moving between windows in different tabs."
+	em := e.em
+	e.later(func() { em.Toast(msg) })
+	return true
 }
 
 // shownPane is a displayed pane: where it is, and the item it shows.

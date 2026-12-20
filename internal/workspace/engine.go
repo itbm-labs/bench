@@ -237,6 +237,15 @@ const (
 	// other tabs are put down to Bench: macOS activates the next app when
 	// one is hidden, and an app that's opened is activated.
 	quietFocus = time.Second
+	// followLoopLimit is how many tab switches, or moves to the current
+	// tab, following focus may make in followLoopSpan before Bench takes
+	// them for a loop: an app, often a browser playing a video, that keeps
+	// giving the keyboard to its windows in different tabs as Bench shows
+	// and parks them. Bench then stops following focus for followLoopPause,
+	// so that the screen doesn't flash between the tabs.
+	followLoopLimit = 4
+	followLoopSpan  = 5 * time.Second
+	followLoopPause = 10 * time.Second
 	// minimiseFocus is how long after the user minimises a docked window
 	// macOS's focus of another of the app's windows, in another tab, is put
 	// down to the minimise: macOS gives the app's next window the keyboard.
@@ -601,11 +610,17 @@ type Engine struct {
 	pending  []pendingPlace
 	making   *makingWebApp // The web app a dialog waits for, from AddWebsite or MakeWebApp.
 	ownFocus map[platform.WindowID]time.Time
-	quiet    map[string]time.Time              // Apps whose focus events are Bench's own until then, by lower-case bundle ID.
-	redocks  map[platform.WindowID]redockTries // When Bench put back windows their apps moved, and where to.
-	sizedAt  time.Time                         // When the user last resized the panes, by a divider or a window's edge, not by the keys.
-	webShown map[string]webPlace
-	webMade  map[string]bool
+	quiet    map[string]time.Time // Apps whose focus events are Bench's own until then, by lower-case bundle ID.
+	// followed are when following focus last switched tabs, or moved a
+	// window to the current tab, within followLoopSpan; followPaused is
+	// when Bench starts following focus again after it found a loop (see
+	// followLoopLocked).
+	followed     []time.Time
+	followPaused time.Time
+	redocks      map[platform.WindowID]redockTries // When Bench put back windows their apps moved, and where to.
+	sizedAt      time.Time                         // When the user last resized the panes, by a divider or a window's edge, not by the keys.
+	webShown     map[string]webPlace
+	webMade      map[string]bool
 	// preloadTimer loads the next page kept running in the background
 	// that has no web view yet, once preloading is set by the first
 	// arrangement with a pane area; preloadTried holds the pages it has
