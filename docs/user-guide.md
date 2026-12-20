@@ -2939,6 +2939,12 @@ switches to that tab. **When another tab's window comes forward** in
 [Settings](#settings) (`follow_focus`) can instead bring the window into the
 current tab, or do nothing.
 
+If an app keeps moving the keyboard between its windows in different tabs,
+Bench could switch between those tabs again and again, and the screen would
+flash. A browser that plays a video can do this. So if Bench follows a
+window to another tab more than four times in five seconds, it stops for ten
+seconds, and a message tells you.
+
 A Web item has no address bar to type in, and its pane's header shows only
 the page's host (see [Where a web page is](#where-a-web-page-is)), so Bench
 keeps other sites out of it:

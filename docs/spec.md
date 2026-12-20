@@ -399,6 +399,8 @@ Links and notifications often bring another tab's window forward: a link clicked
 - `bring-here`: move the window into the current tab's focused pane.
 - `off`: do nothing.
 
+Bench doesn't follow focus that it caused itself, as it shows, hides, and parks windows, or focus that has already moved on by the time Bench hears of it, as a busy app can report it late. If following focus switches tabs, or brings a window here, more than four times in five seconds, the focus is going round in a loop: an app, often a browser playing a video, keeps giving the keyboard to its windows in different tabs as Bench shows and parks them. Bench then stops following focus for ten seconds, so that the screen doesn't flash between the tabs, and a toast says so.
+
 ### Closing
 
 When a window closes and its app keeps running, remove its item. If that empties a pane, remove the pane as described in [Moving windows](#moving-windows).

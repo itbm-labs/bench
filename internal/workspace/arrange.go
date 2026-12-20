@@ -279,6 +279,13 @@ func (e *Engine) arrangeLocked(o arrangeOpts) {
 						e.noteQuietLocked(app.BundleID, quietFocus)
 					}
 				}
+				// An app with windows in this tab and others isn't
+				// hidden: its other windows are parked. Showing and
+				// parking them can give the keyboard to one that's
+				// parked, which is Bench's doing, not the user's.
+				for _, w := range plan.Park {
+					e.noteQuietLocked(w.BundleID, quietFocus)
+				}
 			}
 			res := e.win.Apply(plan)
 			applied = true

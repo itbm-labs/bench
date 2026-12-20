@@ -63,8 +63,9 @@ func TestNewWindowSeenFirstByItsFocusIsFollowed(t *testing.T) {
 	mustOK(t, h.p.LaunchApp(zedID))
 	w, err := h.p.OpenWindow(zedID, "bench — switch.go")
 	mustOK(t, err)
-	h.p.DrainEvents()
 	zed := w.ID
+	mustOK(t, h.p.FocusWindow(zed))
+	h.p.DrainEvents()
 	h.e.handle(h.focusEvent(zed))
 	h.drain()
 	if got := h.view().Current; got != 1 {
