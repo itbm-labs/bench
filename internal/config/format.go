@@ -27,9 +27,10 @@ const maxItemsLine = 100
 // Fields that are empty are left out, except a tab's name and layout and a
 // pane's items. In particular, an empty small_screens is left out, because
 // a tab without it uses stack, and so is an empty colour, for a tab with
-// none. A pane with no items is written as
-// "items = []". For a config without problems, Parse(Format(c)) returns a
-// config equal to c, except that empty lists come back as nil.
+// none, and an empty screen, for a tab on the main window's display. A
+// pane with no items is written as "items = []". For a config without
+// problems, Parse(Format(c)) returns a config equal to c, except that
+// empty lists come back as nil.
 func Format(c *Config) []byte {
 	if c == nil {
 		return nil
@@ -171,6 +172,9 @@ func (w *writer) tab(t Tab) {
 	}
 	if t.Colour != "" {
 		w.keyValue("", "colour", quote(t.Colour), "", 0)
+	}
+	if t.Screen != "" {
+		w.keyValue("", "screen", quote(t.Screen), "", 0)
 	}
 	for _, p := range t.Panes {
 		w.line("")

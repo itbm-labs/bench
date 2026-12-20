@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -612,6 +613,36 @@ layout = "single"
 		t.Fatal(err)
 	}
 	checkWheres(t, problems, []where{{"Code", "colour"}})
+}
+
+func TestParseTabScreen(t *testing.T) {
+	cfg := mustParse(t, oneTab+"screen = \"DELL U2723QE\"\n"+`
+[[tab]]
+name = "Notes"
+layout = "single"
+`)
+	if got := []string{cfg.Tabs[0].Screen, cfg.Tabs[1].Screen}; !reflect.DeepEqual(got, []string{"DELL U2723QE", ""}) {
+		t.Errorf("screens = %q, want DELL U2723QE and none", got)
+	}
+
+	for _, bad := range []string{" ", " DELL U2723QE", "DELL U2723QE\t"} {
+		_, problems, err := Parse([]byte(oneTab + "screen = " + strconv.Quote(bad) + "\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkWheres(t, problems, []where{{"Code", "screen"}})
+		want := `tab "Code": screen: needs a display's name, such as "DELL U2723QE", without spaces at its start or end; leave screen out for the main window's display`
+		if len(problems) == 1 && problems[0].Error() != want {
+			t.Errorf("screen %q: problem %q, want %q", bad, problems[0].Error(), want)
+		}
+	}
+
+	// A screen that isn't a string stops decoding, as other wrong types do.
+	_, problems, err := Parse([]byte(oneTab + "screen = 2\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkWheres(t, problems, []where{{"Code", "screen"}})
 }
 
 func TestParseCRLF(t *testing.T) {

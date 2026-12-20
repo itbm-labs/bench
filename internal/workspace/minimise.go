@@ -48,7 +48,7 @@ func (e *Engine) onWindowMinimised(ev platform.Event) {
 		return
 	}
 	focused := e.userMinimisedLocked(it)
-	if ti, _ := e.model.Where(it.ID); ti == e.model.Current {
+	if ti, _ := e.model.Where(it.ID); e.isShownLocked(ti) {
 		e.arrangeLocked(arrangeOpts{})
 		if focused {
 			e.focusShownLocked()
@@ -99,7 +99,11 @@ func (e *Engine) justMinimisedLocked(bundleID string) bool {
 // the others are out of sight, behind them or parked.
 func (e *Engine) noticeMinimisedLocked(w platform.Window) bool {
 	found := false
-	for _, g := range e.displayLocked().panes {
+	var panes []paneGeom
+	for _, d := range e.displaysLocked() {
+		panes = append(panes, d.panes...)
+	}
+	for _, g := range panes {
 		it := e.model.Items[g.node.Active]
 		if !dockable(it) || it.WindowID == w.ID || !sameApp(it.BundleID, w.BundleID) || e.win.Minimised(it.WindowID) {
 			continue
@@ -190,7 +194,7 @@ func (e *Engine) restoredLocked(it *Item) {
 	it.minimised = false
 	m := e.model
 	ti, _ := m.Where(it.ID)
-	if ti != m.Current {
+	if !e.isShownLocked(ti) {
 		m.ShowInPane(it.ID, ti)
 		e.changed()
 		return

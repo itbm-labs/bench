@@ -1,5 +1,14 @@
 // Small helpers shared by the UI's modules.
 
+import { WINDOW } from './bridge.js';
+
+// inThisWindow reports whether a tab shows in this page's window: the main
+// window, or a display's window (decision 79). Each window lists its own
+// tabs.
+export function inThisWindow(t) {
+  return Boolean(t) && (t.window || '') === WINDOW;
+}
+
 // esc escapes text for HTML.
 export const esc = (s) => String(s ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')

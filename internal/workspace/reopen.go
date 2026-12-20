@@ -198,7 +198,7 @@ func (e *Engine) forgetPlacesLocked(bundleID string) int {
 			}
 			m.DropFrom(id, ti)
 			forgot = append(forgot, id)
-			current = current || ti == m.Current
+			current = current || e.isShownLocked(ti)
 		}
 	}
 	if len(forgot) == 0 {

@@ -254,6 +254,16 @@ func (l *logged) FocusUI() {
 	l.log.Debug("FocusUI")
 }
 
+func (l *logged) FocusWindowUI(window string) {
+	l.Platform.FocusWindowUI(window)
+	l.log.Debug("FocusWindowUI", "window", window)
+}
+
+func (l *logged) SetWindowRaised(window string, raised bool) {
+	l.Platform.SetWindowRaised(window, raised)
+	l.log.Debug("SetWindowRaised", "window", window, "raised", raised)
+}
+
 func (l *logged) OpenTextFile(path string) error {
 	return l.call(l.Platform.OpenTextFile(path), "OpenTextFile", "path", path)
 }

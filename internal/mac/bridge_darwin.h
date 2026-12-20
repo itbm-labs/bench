@@ -347,6 +347,20 @@ void benchFillWindow(void *nsWindow);
 void benchPlaceWindow(void *nsWindow, int x, int y, int width, int height, int fill);
 void benchSetRaised(int raised);
 void benchSetWindowAppearance(void *nsWindow, int appearance);
+// Displays' windows (screenwin_darwin.m, decision 79): Bench's windows on
+// other displays, by key. benchAttachScreenWindow makes one of Bench's
+// windows a display's window, at Bench's level, filling a frame in global
+// coordinates (top-left origin, y down), with a container for web views,
+// or moves it to fill a new frame. benchDetachScreenWindow forgets it, as
+// it closes, and moves its web views back to the main window.
+// benchSetScreenWindowRaised raises it above the docked windows, hiding
+// its web views, or lowers it again, as benchSetRaised does the main
+// window. benchFocusScreenWindowUI activates Bench and gives its UI the
+// keyboard focus.
+void benchAttachScreenWindow(void *nsWindow, const char *key, double x, double y, double w, double h);
+void benchDetachScreenWindow(const char *key);
+void benchSetScreenWindowRaised(const char *key, int raised);
+void benchFocusScreenWindowUI(const char *key);
 void benchSetPanelsAppearance(int appearance);
 int benchSystemDark(void);
 // The drop-down terminal's window (window_darwin.m, decision 72).
@@ -362,7 +376,9 @@ void benchHideDropdown(void *nsWindow);
 // Web views (web_darwin.m). Frames are in content coordinates (top-left
 // origin, y down, points). name is the item's name, which Bench's prompts
 // about its page use, and zoom its page's zoom (1 for actual size).
-void benchWebShow(const char *itemID, const char *name, const char *url, const char *profileUUID, const char *userAgentSuffix, double zoom, double x, double y, double w, double h);
+// benchWebShow shows a web view in the Bench window that window names: a
+// display's window, by its key, or the main window, for "".
+void benchWebShow(const char *itemID, const char *name, const char *url, const char *profileUUID, const char *userAgentSuffix, const char *window, double zoom, double x, double y, double w, double h);
 // benchWebLoad makes a web view that doesn't exist yet, hidden, at a frame,
 // and loads its address, for a page kept running in the background.
 void benchWebLoad(const char *itemID, const char *name, const char *url, const char *profileUUID, const char *userAgentSuffix, double zoom, double x, double y, double w, double h);

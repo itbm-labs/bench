@@ -50,18 +50,19 @@ func folderChooser(app *application.App, window func() *application.WebviewWindo
 }
 
 // menuShower returns what shows Bench's own menus as native menus
-// (decision 71): Wails' context menu, which AppKit pops up at a point in
-// window's web view, Bench's main window, once it has one, without raising
-// Bench, so that the web views stay shown. It waits for the user, off the
-// main thread, and returns the ID of the item they chose, or "" if they
-// closed the menu.
-func menuShower(app *application.App, window func() *application.WebviewWindow) func(menu workspace.Menu) (string, error) {
+// (decision 71): Wails' context menu, which AppKit pops up at a point in a
+// window's web view, the one that window gives for the menu's window: Bench's
+// main window, once it has one, or a display's window (decision 79),
+// without raising Bench, so that the web views stay shown. It waits for the
+// user, off the main thread, and returns the ID of the item they chose, or
+// "" if they closed the menu.
+func menuShower(app *application.App, window func(key string) *application.WebviewWindow) func(menu workspace.Menu) (string, error) {
 	cm := application.NewContextMenu(contextMenuName)
 	c := &contextMenu{
 		menu: cm.Menu,
 		wait: choiceWait,
-		open: func(x, y int) error {
-			w := window()
+		open: func(key string, x, y int) error {
+			w := window(key)
 			if w == nil {
 				return errNoMainWindow
 			}

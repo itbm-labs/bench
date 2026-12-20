@@ -7,7 +7,7 @@ import {
 } from './state.js';
 import {
   activeOf, agentLine, agentMark, agentNote, agentOf, alsoInOf, attentionOf, badgeOf, bellMark, colourAttr, contentRect, currentTab, demoToolOn,
-  DROPDOWN_HIDE_KEYS, esc, focusKey, hostParts, ICONS, inCurrentTab, isPage,
+  DROPDOWN_HIDE_KEYS, esc, focusKey, hostParts, ICONS, inCurrentTab, inThisWindow, isPage,
   itemOf, isTabKey, joinNames, keysOf, labelOf, LAYOUT_MODES, layoutText, markerOf, needsYouText, needsYouWhy, notReady, px, radioState,
   RELEASE_WAIT, sameRect, scrollBarsShown, sentence, shownInFocus, STATUS_SHORT, statusBarShown, statusMark, statusText, tabAgentMark,
   tabAgentText, tabKey, unreadMark, unreadNote, unreadText, unreadTip, withKeys,
@@ -38,6 +38,7 @@ import {
 } from './rename.js';
 import { recheck as recheckPreview } from './preview.js';
 import { syncRoving } from './roving.js';
+import { WINDOW } from './bridge.js';
 import { syncStrips } from './strips.js';
 import * as terminals from './terminals.js';
 import { dropAttrs } from './drops.js';
@@ -637,11 +638,21 @@ function applyFrame(view) {
   const demo = isDemo();
   document.body.classList.toggle('is-demo', demo);
   document.body.classList.toggle('is-app', !demo);
+  // A display's window has no title bar of its own, nor traffic lights,
+  // and doesn't move (decision 79).
+  document.body.classList.toggle('display-window', Boolean(WINDOW));
   $('demo-bar').hidden = !demo;
   const win = $('app-window');
-  const screen = demo ? (view.demo.screen || 'fit') : 'app';
+  const screen = demo ? demoScreenOf(view) : 'app';
   if (win.dataset.screen !== screen) win.dataset.screen = screen;
-  if (demo) {
+  if (demo && WINDOW) {
+    // The browser preview draws a display's window in a browser tab of
+    // its own, which the main window's demo bar opens (demoWindows).
+    const hint = demoWindowHint(view);
+    setRegion($('demo-hint'), esc(hint));
+    if ($('demo-hint').title !== hint) $('demo-hint').title = hint;
+    $('demo-windows').hidden = true;
+  } else if (demo) {
     setRegion($('screen-picker'), SCREENS.map((s) =>
       '<button type="button" data-action="screen" data-screen="' + s.id + '" data-key="screen-' + s.id + '"' + radioState(screen === s.id) + '>'
       + esc(s.label) + '</button>').join(''));
@@ -662,7 +673,35 @@ function applyFrame(view) {
     const hint = demoHint(view);
     setRegion($('demo-hint'), esc(hint));
     if ($('demo-hint').title !== hint) $('demo-hint').title = hint;
+    const links = demoWindows(view);
+    setRegion($('demo-windows'), links);
+    $('demo-windows').hidden = !links;
   }
+}
+
+// demoScreenOf returns the simulated screen that the browser preview draws
+// this page's window at: the demo bar's for the main window, and its
+// display's for a display's window, whose key ends with the display's ID.
+function demoScreenOf(view) {
+  if (!WINDOW) return view.demo.screen || 'fit';
+  const id = WINDOW.replace(/^display-/, '');
+  return SCREENS.some((s) => s.id === id) ? id : 'fit';
+}
+
+// demoWindows draws a link for each display's window that Bench has, which
+// opens its page in a browser tab of its own, as on a Mac it shows on its
+// display (decision 79).
+function demoWindows(view) {
+  return (view.windows || []).map((w) => '<a class="btn small" href="/?window=' + encodeURIComponent(w.key) + '" target="_blank"'
+    + ' rel="noopener" data-key="demo-window-' + esc(w.key) + '" title="' + esc('Open the window that Bench has on ' + w.screen
+      + ', as on a Mac it shows on that display') + '">' + esc(w.screen + '\u2019s window') + '</a>').join('');
+}
+
+// demoWindowHint is the demo bar's note in a display's window's page.
+function demoWindowHint(view) {
+  const w = (view.windows || []).find((x) => x.key === WINDOW);
+  const name = w ? w.screen : 'another display';
+  return 'Bench\u2019s window on ' + name + '. It shows the tabs that belong to ' + name + '.';
 }
 
 // demoHint is the demo bar's reminder of what to try. In the browser
@@ -695,7 +734,8 @@ export function measure() {
   const area = { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) };
   if (sameRect(area, lastArea)) return;
   lastArea = area;
-  actLatest('area', 'SetPaneArea', area);
+  if (WINDOW) actLatest('area', 'SetWindowPaneArea', WINDOW, area);
+  else actLatest('area', 'SetPaneArea', area);
 }
 
 // syncSlim slims the title bar on a narrow window, or a small screen (the
@@ -763,10 +803,12 @@ function renderTitlebar(view) {
   const jump = keysOf(view).jump;
   const keys = tabKeysShown(view);
   const paneInTitle = Boolean(titlePaneOf(view));
-  const traffic = isDemo() ? '<div class="traffic" aria-hidden="true"><span></span><span></span><span></span></div>' : '';
+  const traffic = isDemo() && !WINDOW ? '<div class="traffic" aria-hidden="true"><span></span><span></span><span></span></div>' : '';
   const close = closeTabTip(view);
   const current = shownCurrent(view);
-  const tabs = view.tabs.map((t, i) => (renamingTab(i)
+  // Each of Bench's windows lists the tabs that it shows (decision 79).
+  const tabs = view.tabs.map((t, i) => (!inThisWindow(t) ? ''
+    : renamingTab(i)
     ? '<div class="tab renaming" role="presentation" data-index="' + i + '" data-drop-tab="' + i + '" data-current="' + (i === view.current) + '"' + colourAttr(t) + '>'
       + renameField(view, store.ui.rename) + '</div>'
     : '<button type="button" class="tab" role="tab" data-action="tab" data-index="' + i + '" data-drop-tab="' + i + '" data-key="' + tabKey(i) + '"'

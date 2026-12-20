@@ -82,8 +82,8 @@ func roundTripConfigs() map[string]*Config {
 					{Web: "https://mail.google.com/mail/", KeepRunning: KeepRunningOf(false)},
 				}},
 			}},
-			{Name: "Stacked", Layout: "top-bottom", SmallScreens: "stack", Colour: ColourGrey},
-			{Name: "Wide", Layout: "main-side", Sizes: []float64{1e20, 2.5e-7}},
+			{Name: "Stacked", Layout: "top-bottom", SmallScreens: "stack", Colour: ColourGrey, Screen: "Built-in Retina Display"},
+			{Name: "Wide", Layout: "main-side", Sizes: []float64{1e20, 2.5e-7}, Screen: `DELL "U2723QE" (2)`},
 		},
 		Rules: []Rule{
 			{App: "com.brave.Browser", Title: "Picture in picture", Float: true},
@@ -234,6 +234,26 @@ func TestFormatColour(t *testing.T) {
 	c.Tabs[0].Colour = ""
 	if got := string(Format(c)); strings.Contains(got, "colour") {
 		t.Errorf("Format wrote a colour for a tab with none:\n%s", got)
+	}
+}
+
+// TestFormatScreen checks that a tab's display (decision 79) comes after
+// its colour, and that a tab on the main window's display has no screen
+// line, as config.toml files from before displays have none.
+func TestFormatScreen(t *testing.T) {
+	c := Example()
+	c.Tabs[0].Colour = ColourPurple
+	c.Tabs[0].Screen = "DELL U2723QE"
+	got := string(Format(c))
+	if want := "colour = \"purple\"\nscreen = \"DELL U2723QE\"\n"; !strings.Contains(got, want) {
+		t.Errorf("Format wrote:\n%s\nwant it to have:\n%s", got, want)
+	}
+	if n := strings.Count(got, "\nscreen = "); n != 1 {
+		t.Errorf("Format wrote %d screen lines, want 1:\n%s", n, got)
+	}
+	c.Tabs[0].Screen = ""
+	if got := string(Format(c)); strings.Contains(got, "\nscreen") {
+		t.Errorf("Format wrote a screen for a tab on the main window's display:\n%s", got)
 	}
 }
 

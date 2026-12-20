@@ -75,6 +75,12 @@ func (s *fakeShell) relaunch() { s.record("relaunch") }
 func (s *fakeShell) setAppearance(appearance string) {
 	s.record("setAppearance", appearance)
 }
+func (s *fakeShell) screenWindows(wins []workspace.ScreenWindow) {
+	s.record("screenWindows", wins)
+}
+
+// setActiveWindow isn't recorded: every State sends it.
+func (s *fakeShell) setActiveWindow(string) {}
 
 func TestEmitterEvents(t *testing.T) {
 	view := workspace.View{Current: 1, Mode: "auto", SizeClass: "wide"}

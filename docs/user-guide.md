@@ -33,6 +33,7 @@ something doesn't work.
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [VoiceOver](#voiceover)
 - [Fill the screen](#fill-the-screen)
+- [Use more than one display](#use-more-than-one-display)
 - [Windows that cover Bench](#windows-that-cover-bench)
 - [When you hide Bench](#when-you-hide-bench)
 - [When Bench quits](#when-bench-quits)
@@ -2399,7 +2400,7 @@ issue there. You need a GitHub account to submit it.
 ## Tab properties
 
 A tab's properties are its own: its name, its position among the tabs, its
-colour, its layout, and what it does on small screens. To change them, open
+colour, its display, its layout, and what it does on small screens. To change them, open
 the tab's **Tab properties** in one of these ways:
 
 - Right-click the tab, or Control-click it, and choose **Tab Properties…**.
@@ -2420,6 +2421,7 @@ tab** in place of **Save**: see
 | --- | --- |
 | **Name** | The tab's name. Names must be unique, ignoring case, so a name that another tab has is numbered: a second **Code** becomes **Code (1)**, then **Code (2)**. A number in brackets at the end is replaced, not added to. Before you save, a line under the field says what the tab will be called. Renaming works the same way. A new tab starts with a name that's free, such as **New tab (1)**. |
 | **Colour** | **None**, or one of eight colours for the tab's underline, a band along its pane headers, and a dot before its name in lists. The name of the colour shows beside the colours. Use the arrow keys to move through the colours: each colour is chosen as you move to it. See [Colour a tab](#colour-a-tab). A new tab starts with **None**. |
+| **Display** | The display that the tab shows on, in Bench's window there. The main window's display has **(main window)** after its name: a tab there shows in the main window, wherever that is. A display that isn't connected has **(not connected)** after its name. Bench shows this field only while you have more than one display, or while the tab is on a display. A new tab starts on the display of the window you make it in. See [Use more than one display](#use-more-than-one-display). |
 | **Position** | The tab's place among the tabs, such as **1st (⌃⌥1)**, with the shortcut that place has. Shortcuts follow tab order: the first nine tabs get Control+Option+1 to 9, and later tabs have none, so choosing another position moves the tab and changes its shortcut when you save. To use other keys than Control+Option, see [Change a shortcut](#change-a-shortcut). A new tab goes last unless you choose another position. |
 | **Layout** | One of six layouts, with a preview of which windows land in which pane. |
 | **On small screens** | **Stack panes**, **One pane with sub-tabs**, or **Keep the layout**, for when Bench's window is narrower than the width set in [Settings](#settings). See [Small screens](#small-screens-auto-wide-and-compact). |
@@ -3488,6 +3490,71 @@ place among your displays. Another display of the same model, with the same
 name, isn't the display you chose unless it's at the same place, with the
 same resolution.
 
+## Use more than one display
+
+You can put a tab on a display of its own. Bench then opens a window on
+that display, and the tab shows there. You can see this tab and a tab in
+Bench's main window at the same time. For example, keep **Comms** on your
+laptop's screen and **Code** on a monitor.
+
+To put a tab on a display, do one of these:
+
+- Right-click the tab, choose **Move to Display**, and choose the display.
+- Open the tab's [Tab properties](#tab-properties), choose the display in
+  **Display**, and click **Save**.
+- Choose **Move Tab to** and the display's name in the
+  [jump palette](#the-jump-palette). The palette shows this for the
+  current tab.
+
+Bench shows **Move to Display** and **Display** only while you have more
+than one display, or while a tab is on a display. The display of Bench's
+main window has **(Main Window)** after its name. A tab that you move to
+that display goes back to the main window. It then follows the main
+window to any display.
+
+Bench saves the display in `config.toml`, as the tab's `screen`, so the
+tab goes back to its display when Bench opens again. The message after a
+move has **Undo**.
+
+### The window on a display
+
+Bench's window on a display fills the display, below the menu bar and
+beside the Dock. It has no title bar, and you can't move it. Its tab strip
+shows only the tabs that are on that display. Bench's main window shows
+the other tabs. Each window shows one of its tabs:
+
+- Click a tab in a window's strip to show it in that window.
+- Click in a window, or type in it, to work in it. Bench's menus,
+  shortcuts, and messages are then for the tab that this window shows.
+- A tab shortcut, such as ⌃⌥2, shows its tab in its own window.
+  **Next Tab** and **Previous Tab** go through the tabs of the window
+  you're in.
+- **+** in a display's window makes a new tab on that display.
+- Each window remembers the tab it showed last, also after Bench quits.
+
+The main window always keeps one tab. If you try to move its last tab to
+another display, Bench tells you to move another tab to the main window's
+display first.
+
+### When a display goes away
+
+When you unplug a display, for example when you take your Mac off its
+dock, Bench closes its window there. The display's tabs go to Bench's main
+window, and a message tells you, for example "DELL U2723QE isn't
+connected, so Code is in Bench's main window until it's back." The tabs
+keep their display.
+
+When the display comes back, Bench opens its window again, and the tabs
+go back to it. A message tells you, for example "Code is back on DELL
+U2723QE."
+
+If you move a tab to another display while its display is away, the tab
+goes to the new display.
+
+Bench knows a display by the name that macOS gives it, as in
+**System Settings ▸ Displays**. If you have two displays with the same
+name, Bench uses the first one.
+
 ## Windows that cover Bench
 
 Bench's window sits behind other apps' windows, so that the windows in its
@@ -4404,6 +4471,7 @@ Each `[[tab]]` entry is a tab, in order:
 | `layout` | Yes | A layout: `single`, `side`, `main-side`, `three`, `top-bottom`, or `grid`. |
 | `sizes` | No | Percentages for the layout's top-level split, one per part, such as `[60, 40]`. Bench scales them if they don't add up to 100. |
 | `small_screens` | No | `stack`, `tabs`, or `same`. The default is `stack`. |
+| `screen` | No | The display that the tab shows on, by the name that macOS gives it, such as `"DELL U2723QE"`. Bench opens a window on that display for the tab. While the display isn't connected, the tab is in Bench's main window. Leave it out for the main window, which is the default. See [Use more than one display](#use-more-than-one-display). |
 | `colour` | No | The tab's colour: `red`, `yellow`, `green`, `cyan`, `blue`, `purple`, `pink`, or `grey`, in lower case. The names use British spelling: write `grey`, not `gray`. Leave it out for no colour, which is the default. Any other value is a problem that Bench reports, such as `"orange" isn't a tab colour`. For a name that's nearly right, Bench suggests one, such as `"gray" isn't a tab colour; did you mean "grey"?`. See [Colour a tab](#colour-a-tab). |
 | `[[tab.pane]]` | No | One entry per pane, in reading order, each with an `items` list. Extra panes are an error; missing ones start empty. |
 

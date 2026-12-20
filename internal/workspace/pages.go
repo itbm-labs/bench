@@ -246,13 +246,13 @@ func (e *Engine) SetFindBar(itemID string, open bool) error {
 	}
 	if it.finding != open {
 		it.finding = open
-		e.arrangeWebLocked(e.displayLocked())
+		e.arrangeWebLocked(e.displaysLocked()...)
 		e.touch()
 	}
 	if open {
 		e.newFocusLocked()
 		if !e.opts.Headless {
-			e.p.FocusUI()
+			e.focusUILocked()
 		}
 		return nil
 	}

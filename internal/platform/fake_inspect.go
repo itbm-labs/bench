@@ -164,6 +164,14 @@ func (f *Fake) Raised() bool {
 	return f.raised
 }
 
+// WindowRaised reports whether a display's window is raised (from
+// SetWindowRaised).
+func (f *Fake) WindowRaised(window string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.winRaised[window]
+}
+
 // WebViews returns the web views that exist, by ID.
 func (f *Fake) WebViews() map[string]FakeWebView {
 	f.mu.Lock()

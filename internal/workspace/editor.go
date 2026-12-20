@@ -10,7 +10,8 @@ import (
 )
 
 // This file has the methods of the Tab properties dialog, which edits a
-// tab's name, layout, small-screen setting, and colour, or adds a tab, and
+// tab's name, layout, small-screen setting, colour, and display, or adds a
+// tab, and
 // of the other changes to the tabs that save config.toml as it does: adding
 // a tab for a window (Move to Tab ▸ New Tab), and deleting, moving, and
 // resetting tabs. The settings that apply to every tab are the Settings
@@ -60,8 +61,9 @@ func (e *Engine) previewIDsLocked() func(nodeType string) string {
 }
 
 // SaveTab saves Tab properties: index -1 adds a tab and switches to it;
-// otherwise it renames the tab, changes its small-screen setting and
-// colour, and applies a new preset, keeping the items in order. A name
+// otherwise it renames the tab, changes its small-screen setting, colour,
+// and display (a nil draft.Screen keeps it, decision 79), and applies a
+// new preset, keeping the items in order. A name
 // that another tab has is numbered (uniqueTabName). The draft's place, if
 // it gives one, moves the tab there, as MoveTab does. It updates the
 // config, and saves config.toml when it can. The toast's Undo takes back
@@ -135,6 +137,7 @@ func (e *Engine) SaveTab(index int, draft TabDraft) error {
 func savedTabUndo(t *Tab, index int, name string, draft TabDraft) (undoName, string) {
 	renamed := draft.Preset == layout.PresetCustom || draft.Preset == t.Preset
 	renamed = renamed && smallScreensOf(draft.SmallScreens) == smallScreensOf(string(t.SmallScreens)) && draft.Colour == t.Colour
+	renamed = renamed && (draft.Screen == nil || *draft.Screen == t.Screen)
 	renamed = renamed && (draft.Place <= 0 || draft.Place == index+1)
 	if renamed && name != t.Name {
 		return undoName{"Rename Tab", "renamed " + t.Name + " to " + name}, "Renamed " + name + " back to " + t.Name + "."
@@ -347,13 +350,17 @@ func (e *Engine) draftConfigLocked(index int, name string, draft TabDraft) (*con
 	if draft.Colour != "" && !config.IsTabColour(draft.Colour) {
 		return nil, fmt.Errorf("There's no tab colour called %s.", draft.Colour)
 	}
+	screen, err := e.draftScreenLocked(index, draft)
+	if err != nil {
+		return nil, err
+	}
 	cfg := e.cfg.Clone()
 	if index == -1 {
-		cfg.Tabs = append(cfg.Tabs, config.Tab{Name: name, Layout: draft.Preset, SmallScreens: tidySmall(small), Colour: draft.Colour})
+		cfg.Tabs = append(cfg.Tabs, config.Tab{Name: name, Layout: draft.Preset, SmallScreens: tidySmall(small), Colour: draft.Colour, Screen: screen})
 	} else {
 		ct := &cfg.Tabs[index]
 		old := ct.Name
-		ct.Name, ct.SmallScreens, ct.Colour = name, tidySmall(small), draft.Colour
+		ct.Name, ct.SmallScreens, ct.Colour, ct.Screen = name, tidySmall(small), draft.Colour, screen
 		if draft.Preset != layout.PresetCustom && draft.Preset != ct.Layout {
 			ct.Layout, ct.Sizes = draft.Preset, nil
 		}
@@ -367,6 +374,23 @@ func (e *Engine) draftConfigLocked(index int, name string, draft TabDraft) (*con
 		return nil, fmt.Errorf("Bench can't save that: %s.", problems[0].Message)
 	}
 	return cfg, nil
+}
+
+// draftScreenLocked returns the screen setting that a draft gives the tab
+// at index, or a new tab, for -1: "" for the main window's display (see
+// screenSettingLocked).
+func (e *Engine) draftScreenLocked(index int, draft TabDraft) (string, error) {
+	t := &Tab{}
+	if index >= 0 {
+		t = e.model.Tab(index)
+	}
+	switch {
+	case draft.Screen == nil:
+		return t.Screen, nil
+	case e.opts.Headless:
+		return *draft.Screen, nil
+	}
+	return e.screenSettingLocked(t, *draft.Screen)
 }
 
 // tidySmall returns a small-screen setting as the config writes it: stack,
@@ -390,11 +414,13 @@ func (e *Engine) applyDraftLocked(index int, name string, draft TabDraft) error 
 			return err
 		}
 		t.Colour = draft.Colour
+		t.Screen = e.cfg.Tabs[len(e.cfg.Tabs)-1].Screen
 		e.switchLocked(len(m.Tabs)-1, switchOpts{focus: true})
 		return nil
 	}
 	t := m.Tabs[index]
 	t.Name, t.SmallScreens, t.Colour = name, small, draft.Colour
+	t.Screen = e.cfg.Tabs[index].Screen
 	if draft.Preset != layout.PresetCustom && draft.Preset != t.Preset {
 		if err := m.ApplyPreset(index, draft.Preset, nil); err != nil {
 			return err
@@ -625,7 +651,7 @@ func (e *Engine) ResetLayout(index int) error {
 	if err := e.model.ResetTab(index, e.cfg.Tabs[index], e.appName); err != nil {
 		return err
 	}
-	if index == e.model.Current {
+	if e.isShownLocked(index) {
 		e.arrangeLocked(arrangeOpts{})
 	}
 	e.changed()

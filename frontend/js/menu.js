@@ -3,12 +3,13 @@
 // lists of the windows that need attention and of notices and recent
 // messages, which are in the title bar while the status bar is hidden.
 
-import { call, setClipboardText } from './bridge.js';
+import { WINDOW, call, setClipboardText } from './bridge.js';
 import {
   act, canRestore, closeMenu, isDemo, recentMessages, runCommand, runPaneLater, shownCurrent, store, switchTab, toast, update,
 } from './state.js';
 import {
-  activeKey, anyColoured, attentionOf, colourOf, contentOrigin, currentTab, esc, focusKey, ICONS, isPage, itemOf, keysOf, labelOf, LAYOUT_MODES,
+  activeKey, anyColoured, attentionOf, colourOf, contentOrigin, currentTab, esc, focusKey, ICONS, inThisWindow, isPage, itemOf, keysOf, labelOf,
+  LAYOUT_MODES,
   layoutText, leaves, markerOf, realPaneOf, sentence, statusMark, statusText, tabDot, tabsOf, termKey, undoHint, windowElement,
 } from './util.js';
 import { makeWebApp, openAdd, splitEmpty } from './palette.js';
@@ -397,7 +398,10 @@ async function showNative(m, focus, point) {
   let id = '';
   if (shown.length) {
     try {
-      id = await call('ShowMenu', { entries: plainEntries(shown), x: Math.round(point.x), y: Math.round(point.y) });
+      // A display's window's page says which window shows the menu
+      // (decision 79).
+      const where = WINDOW ? { window: WINDOW } : {};
+      id = await call('ShowMenu', { entries: plainEntries(shown), x: Math.round(point.x), y: Math.round(point.y), ...where });
     } catch {
       ui.nativeMenu = null;
       ui.paneLater = m.later;
@@ -576,11 +580,18 @@ function menuX(x) {
 // one closed last. The entries that open a dialog do so in the menu's place
 // (opens). Close Tab… closes the tab's windows, pages, and terminals,
 // asking first where Go would; on the only tab, it's Close All Windows…,
-// which leaves the tab, and the last tab can't be deleted.
+// which leaves the tab, and the last tab can't be deleted. Moving it left
+// or right moves it past the next tab in its window's strip, as each of
+// Bench's windows lists its own tabs, and Move to Display moves it to
+// another display's window (decision 79).
 export function tabMenuEntries(view, index) {
   const current = index === view.current;
   const count = (view.tabs || []).length;
   const only = count === 1;
+  const mine = (view.tabs || []).flatMap((t, i) => (inThisWindow(t) ? [i] : []));
+  const at = mine.indexOf(index);
+  const left = at > 0 ? mine[at - 1] : -1;
+  const right = at >= 0 && at < mine.length - 1 ? mine[at + 1] : -1;
   return withSeparators([
     [
       { id: 'tab-properties', label: 'Tab Properties…', opens: true, run: () => openEditor(index) },
@@ -588,13 +599,16 @@ export function tabMenuEntries(view, index) {
       // a new one, as a double-click on the tab does.
       { id: 'rename', label: 'Rename…', run: () => startTabRename(index) },
     ],
-    only ? [] : [
-      index > 0
-        ? { id: 'move-tab-left', label: 'Move Tab Left', run: () => act('MoveTab', index, index - 1) }
-        : { id: 'move-tab-left', label: 'Move Tab Left', disabled: true },
-      index < count - 1
-        ? { id: 'move-tab-right', label: 'Move Tab Right', run: () => act('MoveTab', index, index + 1) }
-        : { id: 'move-tab-right', label: 'Move Tab Right', disabled: true },
+    [
+      ...(mine.length < 2 ? [] : [
+        left >= 0
+          ? { id: 'move-tab-left', label: 'Move Tab Left', run: () => act('MoveTab', index, left) }
+          : { id: 'move-tab-left', label: 'Move Tab Left', disabled: true },
+        right >= 0
+          ? { id: 'move-tab-right', label: 'Move Tab Right', run: () => act('MoveTab', index, right) }
+          : { id: 'move-tab-right', label: 'Move Tab Right', disabled: true },
+      ]),
+      ...screenEntries(view, index),
     ],
     [
       { id: 'rearrange', label: 'Rearrange', keys: current ? keysOf(view).rearrange || '' : '', run: () => rearrangeTab(index) },
@@ -607,6 +621,38 @@ export function tabMenuEntries(view, index) {
     ],
     [{ id: 'new-tab', label: 'New Tab…', opens: true, run: () => openEditor(-1) }, ...reopenEntries(view)],
   ]);
+}
+
+// screenEntries lists the Move to Display submenu for tab index, while
+// Go lists the displays (View.screens): each connected display, with the
+// one that the tab shows on off. The main window's display is named so,
+// as a tab moved there goes wherever the main window goes (decision 79).
+export function screenEntries(view, index) {
+  const tab = (view.tabs || [])[index];
+  const screens = view.screens || [];
+  if (!tab || !screens.length || (screens.length < 2 && !tab.screen)) return [];
+  const on = tabScreenOf(view, tab);
+  return [{
+    id: 'move-to-display',
+    label: 'Move to Display',
+    submenu: screens.map((sc) => {
+      const label = sc.main ? sc.name + ' (Main Window)' : sc.name;
+      return sc.name === on
+        ? { id: 'move-to-display:' + sc.name, label, disabled: true }
+        : { id: 'move-to-display:' + sc.name, label, run: () => act('MoveTabToScreen', index, sc.name) };
+    }),
+  }];
+}
+
+// tabScreenOf returns the name of the display that a tab belongs to, if
+// that's connected, or the main window's for a tab that belongs to none.
+// It returns "" for a tab whose display isn't connected: moving it to any
+// display, the main window's too, is a change.
+export function tabScreenOf(view, tab) {
+  const screens = view.screens || [];
+  if (tab.screen) return !tab.screenAway && screens.some((sc) => sc.name === tab.screen) ? tab.screen : '';
+  const main = screens.find((sc) => sc.main);
+  return main ? main.name : '';
 }
 
 // reopenEntries is Reopen Closed Tab, for the tab closed or deleted last,
@@ -1041,8 +1087,11 @@ export function renderMenu(view, ui) {
     const tab = view.tabs[m.index];
     if (!tab) return '';
     ui.menuEntries = entries;
-    return '<div class="menu" role="menu" aria-label="' + esc('Options for the ' + tab.name + ' tab') + '" id="tab-menu"'
-      + ' data-scroll="tab-menu" style="' + menuStyle(m) + '">' + renderEntries(entries) + '</div>';
+    // Its Move to Display opens a submenu, as a window menu's Move to Tab
+    // does.
+    const html = '<div class="menu" role="menu" aria-label="' + esc('Options for the ' + tab.name + ' tab') + '" id="tab-menu"'
+      + ' data-scroll="tab-menu" style="' + menuStyle(m) + '">' + renderEntries(entries, { open: m.sub }) + '</div>';
+    return html + openSubmenuHTML(m, entries);
   }
   if (m.kind === 'terminal') {
     if (!entries.length) return '';
@@ -1057,21 +1106,26 @@ export function renderMenu(view, ui) {
   const item = itemOf(view, m.itemId);
   if (!item) return '';
   ui.menuEntries = entries;
-  // An open submenu whose entry has gone closes.
+  // The status line, which isn't an entry, describes the menu. The menu
+  // takes the focus when it opens (openWindowMenu).
+  const described = m.status ? ' aria-describedby="menu-status"' : '';
+  const sub = openSubmenuHTML(m, entries);
+  const html = '<div class="menu' + (asksWebApp(item) ? ' fixed-width' : '') + '" role="menu" aria-label="Window options" id="window-menu"' + described
+    + ' tabindex="-1" data-key="window-menu" data-scroll="window-menu" style="' + menuStyle(m) + '">' + renderEntries(entries, { open: m.sub }) + '</div>';
+  return html + sub;
+}
+
+// openSubmenuHTML draws menu m's open submenu, if it has one: beside the
+// menu, not in it, so that the menu's scrolling doesn't cut it off. Its
+// entry names it. An open submenu whose entry has gone closes.
+function openSubmenuHTML(m, entries) {
   const open = m.sub ? entries.findIndex((e) => e.submenu && e.id === m.sub) : -1;
   if (open < 0) {
     m.sub = null;
     m.subPos = null;
+    return '';
   }
-  // The status line, which isn't an entry, describes the menu. The menu
-  // takes the focus when it opens (openWindowMenu).
-  const described = m.status ? ' aria-describedby="menu-status"' : '';
-  const html = '<div class="menu' + (asksWebApp(item) ? ' fixed-width' : '') + '" role="menu" aria-label="Window options" id="window-menu"' + described
-    + ' tabindex="-1" data-key="window-menu" data-scroll="window-menu" style="' + menuStyle(m) + '">' + renderEntries(entries, { open: m.sub }) + '</div>';
-  if (open < 0) return html;
-  // The open submenu is beside the menu, not in it, so that the menu's
-  // scrolling doesn't cut it off. Its entry names it.
-  return html + '<div class="menu submenu" role="menu" id="menu-sub" aria-labelledby="menu-parent" data-scroll="menu-sub" style="' + subStyle(m) + '">'
+  return '<div class="menu submenu" role="menu" id="menu-sub" aria-labelledby="menu-parent" data-scroll="menu-sub" style="' + subStyle(m) + '">'
     + renderEntries(entries[open].submenu, { parent: open }) + '</div>';
 }
 

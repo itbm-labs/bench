@@ -258,6 +258,10 @@ func (v *validator) tab(c *Config, i int, present presence) {
 		v.add(label, "colour", "%q isn't a tab colour; use %s, or leave colour out for none", t.Colour, colourList)
 	}
 
+	if t.Screen != "" && strings.TrimSpace(t.Screen) != t.Screen {
+		v.add(label, "screen", "needs a display's name, such as %q, without spaces at its start or end; leave screen out for the main window's display", "DELL U2723QE")
+	}
+
 	if known {
 		v.sizes(label, t, shape)
 		if len(t.Panes) > shape.panes {

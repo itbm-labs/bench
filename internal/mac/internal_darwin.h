@@ -137,6 +137,23 @@ void benchUnwatchSystemKeys(void);
 
 // ---------- Bench's window (window_darwin.m) ----------
 
+// The level Bench's windows normally sit at: just below normal windows. A
+// macro rather than a constant, since NSNormalWindowLevel isn't a constant
+// expression in every SDK.
+#define BenchLevel (NSNormalWindowLevel - 1)
+
+// benchFindUIWebView finds Wails' web view in window: the window's webView
+// property, or else the first web view in its content view. Main thread
+// only.
+WKWebView *_Nullable benchFindUIWebView(NSWindow *window);
+
+// benchMakeWebContainer puts a new view for web views in window, above its
+// other views, exactly over reference (the UI's web view), or over the
+// content view for nil, and returns it, or nil if the window has no
+// content view. Its coordinates are the UI's content coordinates. Main
+// thread only.
+NSView *_Nullable benchMakeWebContainer(NSWindow *window, NSView *_Nullable reference);
+
 // benchWebContainerView returns the view that holds web views in Bench's
 // window, or nil before AttachWindow. Main thread only.
 NSView *_Nullable benchWebContainerView(void);
@@ -199,8 +216,33 @@ BOOL benchBenchPressHeld(void);
 // ---------- Web views (web_darwin.m) ----------
 
 // benchWebAttachContainer puts the web views that exist into a new
-// container. Main thread only.
+// container, those of the main window's tabs, or of displays' windows that
+// aren't attached. Main thread only.
 void benchWebAttachContainer(NSView *container);
+
+// benchWebAttachScreenContainer puts the web views that a display's
+// window, by its key, shows into its new container, and
+// benchWebDetachScreenContainer moves them back into the main window's
+// container, hidden, as the window closes. Main thread only.
+void benchWebAttachScreenContainer(NSString *key, NSView *container);
+void benchWebDetachScreenContainer(NSString *key);
+
+// ---------- Displays' windows (screenwin_darwin.m, decision 79) ----------
+
+// benchContainerForWindow returns the view that holds web views in one of
+// Bench's windows: a display's window, by its key, or the main window's
+// (benchWebContainerView), for nil or "". It's nil before the window is
+// attached. Main thread only.
+NSView *_Nullable benchContainerForWindow(NSString *_Nullable key);
+
+// benchScreenWindowKey returns the key of a display's window, or nil for
+// any other window. Main thread only.
+NSString *_Nullable benchScreenWindowKey(NSWindow *_Nullable window);
+
+// benchUpdateScreenLevels puts each display's window at its level, as Bench
+// becomes active or not, or another window takes the keyboard. Main thread
+// only.
+void benchUpdateScreenLevels(void);
 
 // benchWebViewForItem returns an item's web view, or nil. Main thread only.
 WKWebView *_Nullable benchWebViewForItem(NSString *itemID);

@@ -293,6 +293,8 @@ func (*previewShell) setMenuBar(workspace.MenuBar)           {}
 func (*previewShell) fillScreen()                            {}
 func (*previewShell) moveToScreen(layout.Rect, bool)         {}
 func (*previewShell) setAppearance(string)                   {}
+func (*previewShell) screenWindows([]workspace.ScreenWindow) {}
+func (*previewShell) setActiveWindow(string)                 {}
 
 // shortcutsChanged checks the global shortcuts again, on a goroutine of its
 // own, as the app registers them: the preview's run nothing, as the
@@ -356,6 +358,16 @@ type appShell struct {
 	// runs.
 	dropFiles func(target workspace.DropTarget, paths []string) error
 	command   func(c workspace.Command)
+	// screenMu guards screens, the displays' windows, by key, and active,
+	// the key of the window that the user is in, or "" for the main
+	// window. It's never held while waiting for the main thread.
+	screenMu sync.Mutex
+	screens  map[string]*screenWindow
+	active   string
+	// attachScreen and detachScreen are Options.AttachScreen and
+	// DetachScreen. Set before the app runs, or nil.
+	attachScreen func(nsWindow unsafe.Pointer, key string, frame layout.Rect)
+	detachScreen func(key string)
 	// tagPopOut, if not nil, is given each terminal's window's NSWindow,
 	// with the terminal's item ID, once it has one (Options.TagPopOut).
 	// Set before the app runs.
@@ -485,6 +497,7 @@ func newAppShell(app *application.App, systemDark func() bool) *appShell {
 	return &appShell{
 		app:        app,
 		terms:      map[string]*application.WebviewWindow{},
+		screens:    map[string]*screenWindow{},
 		quitApp:    func() { app.Quit() },
 		openAgain:  reopenAfterQuit,
 		systemDark: systemDark,
@@ -611,8 +624,15 @@ func (s *appShell) keepMinimum(w *application.WebviewWindow) {
 	}
 }
 
-// bringForward shows Bench's main window and activates the app.
+// bringForward shows the window that the user is in, Bench's main window
+// or a display's window, and activates the app.
 func (s *appShell) bringForward() {
+	if w := s.activeScreenWindow(); w != nil {
+		application.InvokeAsync(s.app.Show)
+		w.Show()
+		w.Focus()
+		return
+	}
 	w := s.main
 	if w == nil {
 		return

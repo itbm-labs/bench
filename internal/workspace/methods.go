@@ -74,6 +74,16 @@ func (e *Engine) stepTargetLocked(step int) int {
 	if n == 0 {
 		return -1
 	}
+	// With windows on other displays, the step goes through the tabs of
+	// the window that the user is in (decision 79).
+	if len(e.wins) > 0 {
+		tabs := e.tabsOfLocked(e.active)
+		at := slices.Index(tabs, e.model.CurrentTab())
+		if at < 0 || len(tabs) == 0 {
+			return e.model.Current
+		}
+		return e.model.IndexOf(tabs[((at+step)%len(tabs)+len(tabs))%len(tabs)])
+	}
 	return ((e.model.Current+step)%n + n) % n
 }
 
@@ -172,7 +182,7 @@ func (e *Engine) FocusUI() error {
 	defer e.unlock()
 	e.newFocusLocked()
 	if !e.opts.Headless {
-		e.p.FocusUI()
+		e.focusUILocked()
 	}
 	return nil
 }
@@ -199,8 +209,10 @@ func (e *Engine) ShowItem(paneID, itemID string) error {
 	}
 	showAgain(it)
 	m.Show(itemID)
-	if ti == m.Current {
+	if e.isShownLocked(ti) {
 		e.arrangeLocked(arrangeOpts{})
+	}
+	if ti == m.Current {
 		e.focusShownLocked()
 	}
 	e.changed()
@@ -562,7 +574,7 @@ func (e *Engine) AddItemToTab(itemID string, tab int) error {
 	if !added {
 		return errAlreadyIn(t.Name)
 	}
-	if tab == m.Current {
+	if e.isShownLocked(tab) {
 		e.arrangeLocked(arrangeOpts{})
 	}
 	name := undoName{"Also Show In", "showed " + e.labelOfLocked(it) + " in " + t.Name + " too"}
@@ -586,8 +598,10 @@ func (e *Engine) RemoveItemFromTab(itemID string, tab int) error {
 	if err := m.RemoveFromTab(itemID, tab); err != nil {
 		return err
 	}
-	if tab == m.Current {
+	if e.isShownLocked(tab) {
 		e.arrangeLocked(arrangeOpts{})
+	}
+	if tab == m.Current {
 		e.focusShownLocked()
 	}
 	var still []string
@@ -822,7 +836,7 @@ func (e *Engine) setSizesLocked(splitID string, sizes []float64) error {
 	if err != nil {
 		return err
 	}
-	if ti == e.model.Current {
+	if e.isShownLocked(ti) {
 		e.arrangeLocked(arrangeOpts{})
 	}
 	e.changed()
@@ -890,12 +904,16 @@ func (e *Engine) SetOverlay(open bool) error {
 // window that had it, unless something has taken the focus since
 // (refocusAfterJumpLocked).
 func (e *Engine) setOverlayLocked(open bool) {
-	e.overlay = open
+	if open {
+		e.useWindowLocked(nil)
+	}
+	e.mainRaised = open
+	e.noteOverlayLocked()
 	e.p.SetRaised(open)
 	if open {
 		// Nothing can be dropped onto a raised Bench (dropsAllowedLocked).
 		e.endDragLocked()
-		e.arrangeWebLocked(e.displayLocked())
+		e.arrangeWebLocked(e.displaysLocked()...)
 		// The user may have edited config.toml in one of Bench's own
 		// terminals, which leaves Bench active, before opening Settings,
 		// say.
@@ -1000,8 +1018,26 @@ func (e *Engine) refocusAfterJumpLocked() {
 // anchor (the sub-tab, in content coordinates), when live previews are on
 // and allowed.
 func (e *Engine) ShowPreview(itemID string, anchor layout.Rect) error {
+	return e.ShowWindowPreview("", itemID, anchor)
+}
+
+// ShowWindowPreview is ShowPreview for a sub-tab in one of Bench's
+// windows: a display's window, by its key, with anchor in its content
+// coordinates, or the main window, for "" (decision 79).
+func (e *Engine) ShowWindowPreview(window, itemID string, anchor layout.Rect) error {
 	e.lock()
 	defer e.unlock()
+	if window != "" {
+		w := e.winByKeyLocked(window)
+		if w == nil || e.opts.Headless {
+			return nil
+		}
+		// The platform places a preview by the main window's content
+		// coordinates.
+		main, at := e.p.ContentFrame(), w.content()
+		anchor.X += at.X - main.X
+		anchor.Y += at.Y - main.Y
+	}
 	if !e.cfg.Settings.LivePreviews {
 		return nil
 	}

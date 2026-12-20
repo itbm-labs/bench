@@ -55,6 +55,10 @@ type Tab struct {
 	// Colour is the tab's colour from the config (config.TabColours), or
 	// "" for none.
 	Colour string
+	// Screen is the display that the config gives the tab
+	// (config.Tab.Screen), by its name, or "" for the main window's
+	// display (decision 79).
+	Screen string
 	Root   *layout.Node
 	// Focus is the focused pane's ID.
 	Focus string

@@ -97,6 +97,10 @@ type WebView struct {
 	// Zoom is the page's zoom, as a scale such as 1.25 for 125%, or 0 for
 	// actual size (1). ZoomWebView changes it in a view that exists.
 	Zoom float64 `json:"zoom,omitempty"`
+	// Window is the Bench window that shows the view: a display's window,
+	// by its key, or "" for the main window. ShowWebView moves a view
+	// that exists into its window (decision 79).
+	Window string `json:"window,omitempty"`
 }
 
 // CaptureState is how a Web item's page uses the camera, or the
@@ -571,9 +575,14 @@ type Platform interface {
 	// Bench raises itself while a menu, dialog, or drag is open, so the
 	// docked windows don't cover them.
 	SetRaised(raised bool)
+	// SetWindowRaised raises a display's window, by its key, above the
+	// docked windows, or returns it to its usual level, as SetRaised does
+	// for the main window (decision 79).
+	SetWindowRaised(window string, raised bool)
 
-	// ShowWebView shows a Web item's web view inside Bench's window, at
-	// frame in content coordinates, creating it on first use.
+	// ShowWebView shows a Web item's web view inside the Bench window that
+	// view.Window names, at frame in that window's content coordinates,
+	// creating it on first use.
 	ShowWebView(id string, view WebView, frame layout.Rect) error
 	// LoadWebView creates a Web item's web view, hidden, at frame in
 	// content coordinates, and loads its address, so that its page runs,
@@ -675,6 +684,10 @@ type Platform interface {
 	// and dialogs it draws) the keyboard focus, taking it from any Web
 	// item's view: for when a terminal's pane is focused.
 	FocusUI()
+	// FocusWindowUI activates Bench and gives a display's window's own UI,
+	// by the window's key, the keyboard focus, as FocusUI does for the
+	// main window's (decision 79).
+	FocusWindowUI(window string)
 
 	// OpenTextFile opens a file, such as config.toml, in the default text
 	// editor: the app that opens plain text files, or TextEdit. It returns

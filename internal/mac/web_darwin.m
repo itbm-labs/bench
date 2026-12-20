@@ -269,6 +269,9 @@ static void benchWatchAppearance(void);
 @property (nonatomic, strong) NSMutableArray<BenchPopup *> *popups;
 // The window it's popped out into, or nil.
 @property (nonatomic, strong) NSWindow *popOutWindow;
+// The Bench window that Go last showed it in: a display's window, by its
+// key, or the main window, for "" (decision 79).
+@property (nonatomic, copy) NSString *windowKey;
 @property (nonatomic) BOOL closingPopOut;
 // Where Go last showed it, in content coordinates, and whether it's shown.
 @property (nonatomic) NSRect frame;
@@ -1146,6 +1149,7 @@ static BOOL benchOffline(NSError *error) {
 		_profileUUID = [profileUUID copy];
 		_name = @"";
 		_requestedURL = @"";
+		_windowKey = @"";
 		_page = [[BenchPageState alloc] init];
 		_popups = [NSMutableArray array];
 		_navigationIDs = [NSMapTable weakToStrongObjectsMapTable];
@@ -1332,7 +1336,10 @@ static BOOL benchOffline(NSError *error) {
 	web.autoresizingMask = NSViewNotSizable;
 	web.hidden = YES;
 	self.visible = NO;
-	NSView *container = benchWebContainerView();
+	NSView *container = benchContainerForWindow(self.windowKey);
+	if (container == nil) {
+		container = benchWebContainerView();
+	}
 	if (container != nil) {
 		[container addSubview:web];
 		web.frame = self.frame;
@@ -1549,7 +1556,7 @@ static BOOL benchOffline(NSError *error) {
 	if (window != nil) {
 		return window.visible && !window.miniaturized;
 	}
-	return self.visible && benchWebContainerView() != nil;
+	return self.visible && benchContainerForWindow(self.windowKey) != nil;
 }
 
 // reloadAfterCrash loads the page again after its process crashed, once the
@@ -2156,7 +2163,7 @@ NSString *benchWebItemHost(NSString *itemID) {
 }
 
 NSString *benchWebItemAtPoint(NSWindow *window, NSPoint locationInWindow) {
-	NSView *container = benchWebContainerView();
+	NSView *container = benchContainerForWindow(benchScreenWindowKey(window));
 	if (container == nil || container.window != window || container.hiddenOrHasHiddenAncestor) {
 		return nil;
 	}
@@ -2203,12 +2210,50 @@ void benchWebAttachContainer(NSView *container) {
 		if (item.popOutWindow != nil) {
 			continue;
 		}
+		if (item.windowKey.length > 0 && benchContainerForWindow(item.windowKey) != nil) {
+			continue; // In a display's window, which has its own.
+		}
 		[item.webView removeFromSuperview];
 		item.webView.autoresizingMask = NSViewNotSizable;
 		[container addSubview:item.webView];
 		item.webView.frame = item.frame;
 		item.webView.hidden = !item.visible;
 		[item reloadAfterCrash];
+	}
+}
+
+void benchWebAttachScreenContainer(NSString *key, NSView *container) {
+	for (BenchWebItem *item in [benchWebItems() allValues]) {
+		if (item.popOutWindow != nil || ![item.windowKey isEqualToString:key]) {
+			continue;
+		}
+		benchYieldFocusFrom(item.webView);
+		[item.webView removeFromSuperview];
+		item.webView.autoresizingMask = NSViewNotSizable;
+		[container addSubview:item.webView];
+		item.webView.frame = item.frame;
+		item.webView.hidden = !item.visible;
+		[item reloadAfterCrash];
+	}
+}
+
+void benchWebDetachScreenContainer(NSString *key) {
+	NSView *main = benchWebContainerView();
+	for (BenchWebItem *item in [benchWebItems() allValues]) {
+		if (item.popOutWindow != nil || ![item.windowKey isEqualToString:key]) {
+			continue;
+		}
+		// Hidden in the main window until Go shows it again, wherever its
+		// tab shows now.
+		benchYieldFocusFrom(item.webView);
+		[item.webView removeFromSuperview];
+		item.webView.hidden = YES;
+		item.visible = NO;
+		item.windowKey = @"";
+		if (main != nil) {
+			[main addSubview:item.webView];
+			item.webView.frame = item.frame;
+		}
 	}
 }
 
@@ -2219,8 +2264,9 @@ void benchWebCloseAll(void) {
 	[benchWebItems() removeAllObjects];
 }
 
-void benchWebShow(const char *itemID, const char *name, const char *url, const char *profileUUID, const char *userAgentSuffix, double zoom, double x, double y, double w, double h) {
+void benchWebShow(const char *itemID, const char *name, const char *url, const char *profileUUID, const char *userAgentSuffix, const char *window, double zoom, double x, double y, double w, double h) {
 	NSString *identifier = benchString(itemID);
+	NSString *windowKey = benchString(window);
 	NSString *itemName = benchString(name);
 	NSString *address = benchString(url);
 	NSString *profile = benchString(profileUUID);
@@ -2253,18 +2299,20 @@ void benchWebShow(const char *itemID, const char *name, const char *url, const c
 		item.name = itemName;
 		item.frame = frame;
 		item.visible = YES;
+		item.windowKey = windowKey;
 		if (item.webView.pageZoom != scale) {
 			item.webView.pageZoom = scale;
 		}
 		if (item.popOutWindow != nil) {
 			return; // It stays in its own window until docked.
 		}
-		NSView *container = benchWebContainerView();
+		NSView *container = benchContainerForWindow(windowKey);
 		if (container == nil) {
-			return; // Shown once Bench's window is attached.
+			return; // Shown once its window is attached.
 		}
 		WKWebView *web = item.webView;
 		if (web.superview != container) {
+			benchYieldFocusFrom(web);
 			[web removeFromSuperview];
 			[container addSubview:web];
 		}

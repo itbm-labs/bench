@@ -110,6 +110,7 @@ type Fake struct {
 	watchingBadges bool
 
 	raised        bool
+	winRaised     map[string]bool
 	webViews      map[string]*FakeWebView
 	previews      []FakePreview
 	preview       *FakePreview

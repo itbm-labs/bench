@@ -54,9 +54,59 @@ function mock() {
   return typeof window !== 'undefined' ? window.__BENCH_MOCK__ : undefined;
 }
 
+// WINDOW is the Bench window that this page draws: "" for the main
+// window, or a display's window's key, from the page's ?window=
+// (decision 79).
+export const WINDOW = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('window') || '';
+
+// activeWindow is the window that the user is in, as the last View said
+// (View.active), or as this page last told Go (claimWindow).
+let activeWindow = '';
+
+// PASSIVE are the methods that don't act on the current tab, or that say
+// which window they are for: a page may call them while the user is in
+// another of Bench's windows. Every other call makes this page's window
+// the active one first (claimWindow), so that it acts on the tab that
+// this page shows.
+const PASSIVE = new Set([
+  'Ready', 'ReadyWindow', 'UseWindow', 'SetPaneArea', 'SetWindowPaneArea', 'SetOverlay', 'SetWindowOverlay', 'ShowPreview',
+  'ShowWindowPreview', 'HidePreview', 'ShowMenu', 'SetDialogSize', 'TermInput', 'TermResize', 'TermSnapshot', 'TermAttach',
+  'TermAck', 'TermDetach', 'TermClear', 'PreviewSettings', 'PreviewTree', 'PreviewTabFromWindows', 'CheckShortcuts',
+  'PauseShortcuts', 'AddOptions', 'WebAppChoice', 'ChooseFolder', 'SetDemoScreen', 'SetDemoMonitor', 'SetDemoVoiceOver',
+  'SetDemoWindowTool', 'DemoModifiers', 'DemoToolMoves', 'DemoNotify', 'DemoComeForward',
+]);
+
+// noteActiveWindow notes which window the user is in, from a View.
+export function noteActiveWindow(key) {
+  activeWindow = key || '';
+}
+
+// isActiveWindow reports whether the user is in this page's window.
+export function isActiveWindow() {
+  return activeWindow === WINDOW;
+}
+
+// claimWindow makes this page's window the active one, if it isn't, as
+// the user clicks or types in it.
+export async function claimWindow() {
+  if (activeWindow === WINDOW) return;
+  activeWindow = WINDOW;
+  try {
+    await callGo('UseWindow', [WINDOW]);
+  } catch {
+    // The window has closed, or Go has gone: the call that follows fails
+    // too, and says so.
+  }
+}
+
 // call calls a bound method of ui.Service by name. It resolves with the
 // method's result, or rejects with an Error whose message is Go's.
 export async function call(method, ...args) {
+  if (activeWindow !== WINDOW && !PASSIVE.has(method)) await claimWindow();
+  return callGo(method, args);
+}
+
+async function callGo(method, args) {
   const m = mock();
   if (m) return m.call(method, args);
   const { Call } = await load();

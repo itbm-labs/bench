@@ -37,6 +37,26 @@ func (e *Engine) Ready() (View, error) {
 	return e.buildViewLocked(), nil
 }
 
+// ReadyWindow is Ready for a display's window's page, by the window's key
+// (decision 79): it forgets the terminals that the window draws, which its
+// page attaches again (TermAttach, with the key as the view), lowers the
+// window, and returns the View. For "", it's Ready.
+func (e *Engine) ReadyWindow(key string) (View, error) {
+	if key == "" {
+		return e.Ready()
+	}
+	e.terms.DetachView(key)
+	e.lock()
+	defer e.unlock()
+	if w := e.winByKeyLocked(key); w != nil && w.raised {
+		w.raised = false
+		e.p.SetWindowRaised(key, false)
+		e.noteOverlayLocked()
+		e.arrangeLocked(arrangeOpts{})
+	}
+	return e.buildViewLocked(), nil
+}
+
 // termOptions returns how to start a terminal's session. A plain shell
 // starts in the folder it was last in, if it has moved, or in its own
 // folder if that one has gone. A terminal with Run types it into the shell,
@@ -130,8 +150,9 @@ func (e *Engine) TermSnapshot(itemID string) (TermSnapshot, error) {
 
 // TermAttach records that a window draws a terminal from now on, and
 // returns the terminal's recent output, as TermSnapshot does. view names
-// the window: term.ViewMain for Bench's main window, or term.ViewOwn for
-// the terminal's own window. Each query from the terminal's program for
+// the window: term.ViewMain for Bench's main window, a display's window's
+// key for that window, or term.ViewOwn for the terminal's own window. Each
+// query from the terminal's program for
 // the terminal's attributes (DA1) is then answered once: by the terminals'
 // host in output up to the snapshot, and in output that no window draws,
 // and by the window after it. Attaching again changes nothing. Like
@@ -288,7 +309,7 @@ func (e *Engine) SetDemoScreen(screen string, fitWidth float64) error {
 	e.lock()
 	defer e.unlock()
 	ds.SetDemoScreen(screen, fitWidth)
-	e.screen = e.p.ScreenOfWindow()
+	e.screen, e.screens = e.p.ScreenOfWindow(), e.p.Screens()
 	e.autoClass = ""
 	e.stopReturnLocked()
 	e.placeOnShow = nil

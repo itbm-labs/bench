@@ -475,7 +475,7 @@ func (e *Engine) applyConfigLocked(old, cfg *config.Config, own bool) {
 				}
 			}
 		}
-		t.Name, t.SmallScreens, t.Colour = ct.Name, smallScreensOf(ct.SmallScreens), ct.Colour
+		t.Name, t.SmallScreens, t.Colour, t.Screen = ct.Name, smallScreensOf(ct.SmallScreens), ct.Colour, ct.Screen
 		m.syncEntries(ti, ct, saved, e.appName, given)
 	}
 	for ci, ct := range cfg.Tabs {

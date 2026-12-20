@@ -14,13 +14,15 @@ import {
   act, closeOverlay, isDemo, openerKey, overlayOpen, runPaneLater, shownCurrent, store, switchTab, toast, update,
 } from './state.js';
 import {
-  activeKey, anyColoured, contentRect, currentTab, esc, focusedPaneID, ICONS, itemOf, keysOf, labelOf, LAYOUT_MODES, leaves, realPaneOf,
-  sentence, shownInFocus, tabDot, undoHint,
+  activeKey, anyColoured, contentRect, currentTab, esc, focusedPaneID, ICONS, inThisWindow, itemOf, keysOf, labelOf, LAYOUT_MODES, leaves,
+  realPaneOf, sentence, shownInFocus, tabDot, undoHint,
 } from './util.js';
 import { openEditor } from './editor.js';
 import { openOverview } from './overview.js';
 import { GRIP } from './dialogs.js';
-import { openMessages, openWindowMenu, panesCanClose, reopenItemLabel, windowMenuEntries, zoomEntry } from './menu.js';
+import {
+  openMessages, openWindowMenu, panesCanClose, reopenItemLabel, screenEntries, windowMenuEntries, zoomEntry,
+} from './menu.js';
 import { openSettings } from './settings.js';
 import { outsideTabs } from './fromwindows.js';
 import { closeTab, closeTabLabel } from './close.js';
@@ -358,10 +360,18 @@ function actionRows(view) {
   const props = (t, i) => add('Tab Properties…', t.name + ': name, layout, small screens', () => openEditor(i), { stay: true });
   if (tab) props(tab, view.current);
   view.tabs.forEach((t, i) => { if (i !== view.current) props(t, i); });
-  // Moving the tab along the tabs changes its shortcut.
+  // Moving the tab along its window's tabs changes its shortcut, as
+  // moving it to another display moves it to that display's window
+  // (decision 79).
   const at = view.current;
-  if (tab && at > 0) add('Move Tab Left', cur, () => act('MoveTab', at, at - 1));
-  if (tab && at < view.tabs.length - 1) add('Move Tab Right', cur, () => act('MoveTab', at, at + 1));
+  const mine = view.tabs.flatMap((t, i) => (inThisWindow(t) ? [i] : []));
+  const pos = mine.indexOf(at);
+  if (tab && pos > 0) add('Move Tab Left', cur, () => act('MoveTab', at, mine[pos - 1]));
+  if (tab && pos >= 0 && pos < mine.length - 1) add('Move Tab Right', cur, () => act('MoveTab', at, mine[pos + 1]));
+  if (tab) {
+    screenEntries(view, at).flatMap((e) => e.submenu).filter((e) => e.run)
+      .forEach((e) => add('Move Tab to ' + e.label, cur, e.run));
+  }
   add('New Tab…', '', () => openEditor(-1), { stay: true });
   add('New Tab from Open Windows…', 'Tick the windows for a new tab', () => openEditor(-1, { start: 'windows' }), { stay: true });
   // The tabs that Go keeps for Reopen Closed Tab, the latest first, and

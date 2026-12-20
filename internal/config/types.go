@@ -230,6 +230,13 @@ type Tab struct {
 	// headers, and a dot beside its name in lists. Empty means none;
 	// Format leaves it out.
 	Colour string `toml:"colour,omitempty" json:"colour,omitempty"`
+	// The display the tab shows on, by the name that macOS gives it, such
+	// as "DELL U2723QE": while that display is connected, and Bench's main
+	// window is on another one, the tab shows in a window of Bench's own
+	// on it (decision 79). Empty means the main window's display, and so
+	// does a display that isn't connected. Format leaves it out when
+	// empty.
+	Screen string `toml:"screen,omitempty" json:"screen,omitempty"`
 	// One per pane in the preset, in reading order.
 	Panes []Pane `toml:"pane" json:"panes"`
 }
@@ -438,6 +445,11 @@ type State struct {
 	// that Bench goes back to the display when it comes back (decision
 	// 70). Older files don't have it, and older builds ignore it.
 	PreferredScreen *ScreenState `json:"preferredScreen,omitempty"`
+	// ScreenTabs holds the tab that each display's own window showed, by
+	// the display's name, for the window to show it again when it opens
+	// (decision 79). Older files don't have it, and older builds ignore
+	// it.
+	ScreenTabs map[string]string `json:"screenTabs,omitempty"`
 	// Dialogs holds the size of each of Bench's dialogs that the user has
 	// resized, by kind, such as "settings", for it to open at that size
 	// next time. Older files don't have it, and older builds ignore it.
