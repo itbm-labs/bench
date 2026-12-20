@@ -216,6 +216,7 @@ func (e *Engine) NewTabFromWindows(draft TabDraft, windows []string) error {
 		return err
 	}
 	t.Colour = draft.Colour
+	t.Screen = cfg.Tabs[len(cfg.Tabs)-1].Screen
 	n := e.fillTabLocked(t, groups, step)
 	e.cfg = cfg
 	e.syncConfigTab(cfg, m.IndexOf(t))

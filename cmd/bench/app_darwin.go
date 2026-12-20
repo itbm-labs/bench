@@ -61,22 +61,24 @@ func runApp(c *cli) error {
 	}
 	defer p.Close()
 	opts := ui.Options{
-		Version:     versionText(),
-		LogFile:     logFile(),
-		Platform:    p,
-		Attach:      p.AttachWindow,
-		Fill:        p.FillWindow,
-		Place:       p.PlaceWindow,
-		TagPopOut:   p.TagPopOutWindow,
-		SlideDown:   p.ShowDropdown,
-		SlideUp:     p.HideDropdown,
-		Appearance:  p.SetWindowAppearance,
-		SystemDark:  p.SystemDark,
-		NewTerms:    func(cb term.Callbacks) term.Host { return term.NewManager(cb) },
-		StartVSCode: vscodeStarter(dir),
-		Dir:         dir,
-		Watchdog:    true,
-		Lock:        func() (func(), error) { return lockSupportDir(c.stderr, dir) },
+		Version:      versionText(),
+		LogFile:      logFile(),
+		Platform:     p,
+		Attach:       p.AttachWindow,
+		Fill:         p.FillWindow,
+		Place:        p.PlaceWindow,
+		TagPopOut:    p.TagPopOutWindow,
+		AttachScreen: p.AttachScreenWindow,
+		DetachScreen: p.DetachScreenWindow,
+		SlideDown:    p.ShowDropdown,
+		SlideUp:      p.HideDropdown,
+		Appearance:   p.SetWindowAppearance,
+		SystemDark:   p.SystemDark,
+		NewTerms:     func(cb term.Callbacks) term.Host { return term.NewManager(cb) },
+		StartVSCode:  vscodeStarter(dir),
+		Dir:          dir,
+		Watchdog:     true,
+		Lock:         func() (func(), error) { return lockSupportDir(c.stderr, dir) },
 		// If the watchdog didn't stop the server a Bench that crashed left
 		// running, stop it now.
 		Recover: func() {
@@ -289,6 +291,7 @@ func (consoleEmitter) MoveToScreen(layout.Rect, bool)         {}
 func (consoleEmitter) Quit()                                  {}
 func (consoleEmitter) Relaunch()                              {}
 func (consoleEmitter) Appearance(string)                      {}
+func (consoleEmitter) ScreenWindows([]workspace.ScreenWindow) {}
 
 // CheckShortcuts says nothing about the shortcuts: the headless engine
 // registers none.

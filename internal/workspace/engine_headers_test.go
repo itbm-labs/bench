@@ -372,3 +372,57 @@ func obsidianWindow(p *platform.Fake) platform.WindowID {
 	ws, _ := p.Windows(app)
 	return ws[0].ID
 }
+
+// TestTabsViewHeadersInTwoWindows checks that the "tabs" views that two of
+// Bench's windows show at once, whose panes have the same ID, keep their own
+// headers under pane_headers = "auto" (decision 79): Notes, one App window
+// in the main window, has none, while Code, two windows on the monitor, has
+// its header; and each stays so once the waits are over.
+func TestTabsViewHeadersInTwoWindows(t *testing.T) {
+	h := displaysHarness(t, setup{config: `
+[settings]
+compact_below = 3000 # Both windows are compact.
+pane_headers = "auto"
+
+[[tab]]
+name = "Notes"
+layout = "single"
+small_screens = "tabs"
+  [[tab.pane]]
+  items = [{ app = "md.obsidian" }]
+
+[[tab]]
+name = "Code"
+screen = "DELL U2723QE"
+layout = "side"
+small_screens = "tabs"
+  [[tab.pane]]
+  items = [{ app = "dev.zed.Zed" }]
+  [[tab.pane]]
+  items = [{ app = "com.microsoft.VSCode" }]
+`})
+	check := func(when string) {
+		t.Helper()
+		v := h.view()
+		if len(v.Windows) != 1 {
+			t.Fatalf("%s: the View's windows: %+v, want the monitor's", when, v.Windows)
+		}
+		if v.Tabs[v.Current].Name != "Notes" || v.Tabs[v.Windows[0].Current].Name != "Code" {
+			t.Fatalf("%s: the main window shows %s, the monitor's %s; want Notes and Code", when, v.Tabs[v.Current].Name, v.Tabs[v.Windows[0].Current].Name)
+		}
+		notes := h.paneView(layout.CompactPaneID)
+		if !v.Display.Compact || notes.Header != 0 {
+			t.Errorf("%s: Notes, one App window: compact %v, header %v; want the tabs view with no header", when, v.Display.Compact, notes.Header)
+		}
+		mon := v.Windows[0].Display
+		if !mon.Compact || len(mon.Panes) != 1 || mon.Panes[0].ID != layout.CompactPaneID {
+			t.Fatalf("%s: the monitor's window: compact %v, panes %+v; want the tabs view", when, mon.Compact, mon.Panes)
+		}
+		if got := mon.Panes[0].Header; got != layout.CompactHeaderHeight {
+			t.Errorf("%s: Code, two windows: header %v, want %v", when, got, layout.CompactHeaderHeight)
+		}
+	}
+	check("at first")
+	h.advance(5 * time.Second)
+	check("later")
+}

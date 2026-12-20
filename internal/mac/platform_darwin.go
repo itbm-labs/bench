@@ -172,6 +172,29 @@ func (p *Platform) PlaceWindow(nsWindow unsafe.Pointer, x, y, width, height int,
 	C.benchPlaceWindow(nsWindow, C.int(x), C.int(y), C.int(width), C.int(height), C.int(f))
 }
 
+// AttachScreenWindow makes one of Bench's windows, Wails'
+// window.NativeWindow(), a display's window, by its key (decision 79): it
+// sits at Bench's level, below the docked windows, fills frame, the
+// display's visible area in global coordinates, can't be moved, and holds
+// the web views of the pages it shows. Called again for the same window,
+// it moves the window to fill a new frame.
+func (p *Platform) AttachScreenWindow(nsWindow unsafe.Pointer, key string, frame layout.Rect) {
+	if nsWindow == nil || key == "" || frame.W <= 0 || frame.H <= 0 {
+		return
+	}
+	ckey := C.CString(key)
+	defer C.free(unsafe.Pointer(ckey))
+	C.benchAttachScreenWindow(nsWindow, ckey, C.double(frame.X), C.double(frame.Y), C.double(frame.W), C.double(frame.H))
+}
+
+// DetachScreenWindow forgets a display's window, by its key, as it closes:
+// the web views in it go back to the main window, hidden.
+func (p *Platform) DetachScreenWindow(key string) {
+	ckey := C.CString(key)
+	defer C.free(unsafe.Pointer(ckey))
+	C.benchDetachScreenWindow(ckey)
+}
+
 // TagPopOutWindow marks one of Bench's windows, Wails'
 // window.NativeWindow(), as the popped-out window of an item, a terminal's,
 // for the platform to report when it gets and loses the keyboard
@@ -721,6 +744,15 @@ func (p *Platform) SetRaised(raised bool) {
 	C.benchSetRaised(cBool(raised))
 }
 
+// SetWindowRaised raises a display's window, by its key, above the docked
+// windows, hiding its web views, or lowers it again, as SetRaised does the
+// main window (decision 79).
+func (p *Platform) SetWindowRaised(window string, raised bool) {
+	ckey := C.CString(window)
+	defer C.free(unsafe.Pointer(ckey))
+	C.benchSetScreenWindowRaised(ckey, cBool(raised))
+}
+
 // ShowWebView shows a Web item's web view at frame (content coordinates),
 // creating it on first use. A later call with a different address loads
 // it; one with a different profile makes a new web view in that profile's
@@ -738,9 +770,9 @@ func (p *Platform) ShowWebView(id string, view platform.WebView, frame layout.Re
 	p.mu.Unlock()
 
 	cid, cname, curl := C.CString(id), C.CString(view.Name), C.CString(view.URL)
-	cuuid, cua := C.CString(ProfileUUID(view.Profile)), C.CString(p.uaSuffix)
-	defer freeAll(cid, cname, curl, cuuid, cua)
-	C.benchWebShow(cid, cname, curl, cuuid, cua, C.double(view.Zoom), C.double(frame.X), C.double(frame.Y), C.double(frame.W), C.double(frame.H))
+	cuuid, cua, cwin := C.CString(ProfileUUID(view.Profile)), C.CString(p.uaSuffix), C.CString(view.Window)
+	defer freeAll(cid, cname, curl, cuuid, cua, cwin)
+	C.benchWebShow(cid, cname, curl, cuuid, cua, cwin, C.double(view.Zoom), C.double(frame.X), C.double(frame.Y), C.double(frame.W), C.double(frame.H))
 	return nil
 }
 
@@ -997,6 +1029,14 @@ func (p *Platform) PauseWebViewMedia(id string) error {
 // that, since the web views are separate views in Bench's window.
 func (p *Platform) FocusUI() {
 	C.benchFocusUI()
+}
+
+// FocusWindowUI activates Bench and gives a display's window's UI, by the
+// window's key, the keyboard focus (decision 79).
+func (p *Platform) FocusWindowUI(window string) {
+	ckey := C.CString(window)
+	defer C.free(unsafe.Pointer(ckey))
+	C.benchFocusScreenWindowUI(ckey)
 }
 
 // ShowPreview shows a live preview of target under anchor (content

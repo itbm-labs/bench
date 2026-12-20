@@ -41,6 +41,7 @@ type engine interface {
 // frontend, one method for each bound method.
 type bound interface {
 	Ready() (workspace.View, error)
+	ReadyWindow(key string) (workspace.View, error)
 	SetPaneArea(area layout.Rect) error
 	SwitchTab(index int) error
 	StepTab(step int) error
@@ -124,6 +125,11 @@ type bound interface {
 	SetOverlay(open bool) error
 	ShowMenu(menu workspace.Menu) (string, error)
 	ShowPreview(itemID string, anchor layout.Rect) error
+	UseWindow(key string) error
+	SetWindowPaneArea(key string, area layout.Rect) error
+	SetWindowOverlay(key string, open bool) error
+	ShowWindowPreview(window, itemID string, anchor layout.Rect) error
+	MoveTabToScreen(index int, screen string) error
 	HidePreview() error
 	RequestAccessibility() error
 	RequestScreenRecording() error
@@ -756,7 +762,8 @@ func (s *Service) TermSnapshot(itemID string) (workspace.TermSnapshot, error) {
 
 // TermAttach records that a window draws a terminal, and returns its
 // recent output, as TermSnapshot does. view is "main" for the main window,
-// or "own" for the terminal's own window.
+// a display's window's key for that window, or "own" for the terminal's
+// own window.
 func (s *Service) TermAttach(itemID, view string) (workspace.TermSnapshot, error) {
 	e, err := s.get()
 	if err != nil {
@@ -786,6 +793,45 @@ func (s *Service) ShowMenu(menu workspace.Menu) (string, error) {
 // rectangle in content coordinates.
 func (s *Service) ShowPreview(itemID string, anchor layout.Rect) error {
 	return s.call(func(e bound) error { return e.ShowPreview(itemID, anchor) })
+}
+
+// ReadyWindow is Ready for a display's window's page, by the window's key
+// (decision 79).
+func (s *Service) ReadyWindow(key string) (workspace.View, error) {
+	e, err := s.get()
+	if err != nil {
+		return workspace.View{}, err
+	}
+	return e.ReadyWindow(key)
+}
+
+// UseWindow makes one of Bench's windows the one that the user is in: a
+// display's window, by its key, or the main window, for "" (decision 79).
+func (s *Service) UseWindow(key string) error {
+	return s.call(func(e bound) error { return e.UseWindow(key) })
+}
+
+// SetWindowPaneArea sets a display's window's pane area, in its content
+// coordinates, as SetPaneArea does the main window's.
+func (s *Service) SetWindowPaneArea(key string, area layout.Rect) error {
+	return s.call(func(e bound) error { return e.SetWindowPaneArea(key, area) })
+}
+
+// SetWindowOverlay turns raised mode on or off for a display's window, as
+// SetOverlay does for the main window.
+func (s *Service) SetWindowOverlay(key string, open bool) error {
+	return s.call(func(e bound) error { return e.SetWindowOverlay(key, open) })
+}
+
+// ShowWindowPreview shows a live preview of an item under anchor, a
+// sub-tab's rectangle in a display's window's content coordinates.
+func (s *Service) ShowWindowPreview(window, itemID string, anchor layout.Rect) error {
+	return s.call(func(e bound) error { return e.ShowWindowPreview(window, itemID, anchor) })
+}
+
+// MoveTabToScreen moves the tab at index to a display, by its name.
+func (s *Service) MoveTabToScreen(index int, screen string) error {
+	return s.call(func(e bound) error { return e.MoveTabToScreen(index, screen) })
 }
 
 // HidePreview hides the live preview.

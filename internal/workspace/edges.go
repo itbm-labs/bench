@@ -90,19 +90,24 @@ func (e *Engine) edgeChangeLocked(it *Item, frame layout.Rect) (edgeKind, []edge
 	if !ok {
 		return edgeOut, nil
 	}
-	d := e.displayLocked()
-	i := slices.IndexFunc(d.panes, func(g paneGeom) bool { return g.node.Active == it.ID })
+	// The window may be docked in any of Bench's windows (decision 79).
+	var d display
+	i := -1
+	for _, sd := range e.displaysLocked() {
+		if i = slices.IndexFunc(sd.panes, func(g paneGeom) bool { return g.node.Active == it.ID }); i >= 0 {
+			d = sd
+			break
+		}
+	}
 	if i < 0 {
 		return edgeOut, nil
 	}
 	g := d.panes[i]
 	// The body in global coordinates, as the window was docked in it.
 	body := g.body
-	if !e.opts.Headless {
-		cf := e.p.ContentFrame()
-		body.X += cf.X
-		body.Y += cf.Y
-	}
+	cf := e.contentOfLocked(d.win)
+	body.X += cf.X
+	body.Y += cf.Y
 	edges := []struct {
 		side layout.Direction
 		// was is where the edge was docked, now where it is, and body
@@ -171,7 +176,8 @@ func (e *Engine) holdEdgeLocked(it *Item, frame layout.Rect) bool {
 		e.stopEdgeLocked()
 		defer e.arrangeLocked(arrangeOpts{})
 	}
-	ed = &edgeDrag{window: it.WindowID, item: it.ID, tab: e.model.CurrentTab(), start: e.clk.Now()}
+	ti, _ := e.model.Where(it.ID)
+	ed = &edgeDrag{window: it.WindowID, item: it.ID, tab: e.model.Tab(ti), start: e.clk.Now()}
 	e.edge = ed
 	ed.timer = e.after(edgePoll, func() { e.pollEdgeLocked(ed) })
 	e.log.Debug("the user is dragging a docked window's edge", "window", it.WindowID, "item", it.ID, "frame", frame)
@@ -269,7 +275,7 @@ func (e *Engine) inGraceLocked(it *Item, frame layout.Rect) bool {
 func (e *Engine) endEdgeLocked(ed *edgeDrag, frame layout.Rect) {
 	e.stopEdgeLocked()
 	it := e.model.Items[ed.item]
-	if it == nil || it.WindowID != ed.window || e.model.CurrentTab() != ed.tab || !e.dockedHereLocked(it) {
+	if it == nil || it.WindowID != ed.window || !slices.Contains(e.shownTabsLocked(), ed.tab) || !e.dockedHereLocked(it) {
 		e.arrangeLocked(arrangeOpts{})
 		return
 	}
@@ -379,7 +385,7 @@ func (e *Engine) dockedHereLocked(it *Item) bool {
 	if it.Kind != KindApp || it.WindowID == 0 || it.Undocked || it.minimised || it.Status == StatusFullScreen || e.model.IsFloating(it.ID) {
 		return false
 	}
-	if ti, _ := e.model.Where(it.ID); ti != e.model.Current {
+	if ti, _ := e.model.Where(it.ID); !e.isShownLocked(ti) {
 		return false
 	}
 	_, ok := e.win.Docked(it.WindowID)

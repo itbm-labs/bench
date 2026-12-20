@@ -29,13 +29,18 @@ const (
 	headerHideDelay = 2 * time.Second
 )
 
+// headerKey names a displayed pane by its tab and its ID. Every tab's "tabs"
+// view has a pane of the same ID (layout.CompactPaneID), and Bench's
+// windows can show more than one such view at a time, so what one tab's
+// pane decided mustn't pass to another's.
+type headerKey struct {
+	tab  *Tab
+	pane string
+}
+
 // paneHeader is whether a pane goes without its header, under
 // pane_headers = "auto", as last arranged.
 type paneHeader struct {
-	// tab is the tab the pane was drawn in. Every tab's "tabs" view has
-	// a pane of the same ID (layout.CompactPaneID), so what one tab's
-	// decided mustn't pass to another's.
-	tab    *Tab
 	hidden bool
 	// since is when the pane began to want the other way, or zero while it
 	// wants what it has.
@@ -55,9 +60,15 @@ func densityFor(setting string, class layout.SizeClass) string {
 	return config.DensityStandard
 }
 
-// densityLocked returns the density in use now.
+// densityLocked returns the density in use now in the main window.
 func (e *Engine) densityLocked() string {
-	return densityFor(e.cfg.Settings.Density, e.sizeClassLocked())
+	return e.densityInLocked(nil)
+}
+
+// densityInLocked returns the density in use now in a window: the main
+// window, for nil, or a display's window, by its size class.
+func (e *Engine) densityInLocked(w *benchWin) string {
+	return densityFor(e.cfg.Settings.Density, e.sizeClassInLocked(w))
 }
 
 // titleBarLocked returns the density of Bench's title bar. In the app, the
@@ -116,22 +127,23 @@ func (e *Engine) nothingToReportLocked(it *Item, frame layout.Rect) bool {
 // its header, as last arranged. A pane that doesn't show one App window any
 // more has its header straight away, before it's arranged again.
 func (e *Engine) headerHiddenLocked(t *Tab, n *layout.Node) bool {
-	st, ok := e.headers[n.ID]
-	return ok && st.tab == t && st.hidden && e.soleAppLocked(n) != nil
+	st, ok := e.headers[headerKey{tab: t, pane: n.ID}]
+	return ok && st.hidden && e.soleAppLocked(n) != nil
 }
 
 // updateHeadersLocked decides which of the displayed panes go without their
-// header, under pane_headers = "auto", before the current tab is arranged,
-// and reports whether any header has come or gone. A pane drawn for the
-// first time since its tab was last shown gets what it wants at once, and so
-// does a pane that doesn't show one App window. Otherwise a header comes
-// back only once its pane has had something to report for headerShowDelay,
-// and goes only once it has had nothing for headerHideDelay; a timer
-// arranges the tab again then. The "tabs" view's pane counts as any other:
-// it goes without its header when the whole tab is one App window.
-func (e *Engine) updateHeadersLocked(d display) bool {
+// header, under pane_headers = "auto", before the tabs that Bench's windows
+// show are arranged, and reports whether any header has come or gone. A
+// pane drawn for the first time since its tab was last shown gets what it
+// wants at once, and so does a pane that doesn't show one App window.
+// Otherwise a header comes back only once its pane has had something to
+// report for headerShowDelay, and goes only once it has had nothing for
+// headerHideDelay; a timer arranges the tab again then. The "tabs" view's
+// pane counts as any other: it goes without its header when the whole tab
+// is one App window.
+func (e *Engine) updateHeadersLocked(ds ...display) bool {
 	changed := false
-	if e.cfg.Settings.PaneHeaders != config.PaneHeadersAuto || d.zoomed {
+	if e.cfg.Settings.PaneHeaders != config.PaneHeadersAuto {
 		for _, st := range e.headers {
 			changed = changed || st.hidden
 		}
@@ -140,21 +152,33 @@ func (e *Engine) updateHeadersLocked(d display) bool {
 	}
 	now := e.clk.Now()
 	var wait time.Duration
-	drawn := map[string]bool{}
-	for _, g := range d.panes {
-		id := g.node.ID
-		drawn[id] = true
-		st, seen := e.headers[id]
-		if seen && st.tab != d.tab {
-			// Another tab's "tabs" view drew a pane of this ID.
-			st, seen = paneHeader{}, false
+	type shownPane struct {
+		key  headerKey
+		geom paneGeom
+	}
+	var panes []shownPane
+	drawn := map[headerKey]bool{}
+	every := map[headerKey]bool{}
+	for _, d := range ds {
+		for _, g := range d.panes {
+			k := headerKey{tab: d.tab, pane: g.node.ID}
+			// A tab with a pane zoomed has every header.
+			if d.zoomed {
+				every[k] = true
+				continue
+			}
+			panes = append(panes, shownPane{key: k, geom: g})
 		}
+	}
+	for _, p := range panes {
+		drawn[p.key] = true
+		st, seen := e.headers[p.key]
 		was := st.hidden
-		it := e.soleAppLocked(g.node)
-		want := it != nil && e.nothingToReportLocked(it, g.frame)
+		it := e.soleAppLocked(p.geom.node)
+		want := it != nil && e.nothingToReportLocked(it, p.geom.frame)
 		switch {
 		case !seen || it == nil:
-			st = paneHeader{tab: d.tab, hidden: want}
+			st = paneHeader{hidden: want}
 		case want == st.hidden:
 			st.since = time.Time{}
 		default:
@@ -170,16 +194,17 @@ func (e *Engine) updateHeadersLocked(d display) bool {
 					wait = left
 				}
 			} else {
-				st = paneHeader{tab: d.tab, hidden: want}
+				st = paneHeader{hidden: want}
 			}
 		}
 		changed = changed || st.hidden != was
-		e.headers[id] = st
+		e.headers[p.key] = st
 	}
 	// A tab that's shown again starts afresh.
-	for id := range e.headers {
-		if !drawn[id] {
-			delete(e.headers, id)
+	for k, st := range e.headers {
+		if !drawn[k] {
+			changed = changed || (every[k] && st.hidden)
+			delete(e.headers, k)
 		}
 	}
 	if wait > 0 {

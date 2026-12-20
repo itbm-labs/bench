@@ -30,8 +30,21 @@ const (
 // bench:state event; the frontend keeps only UI-local state (open menus and
 // dialogs, the palette's query, a drag in progress).
 type View struct {
-	Tabs    []TabView `json:"tabs"`
-	Current int       `json:"current"`
+	Tabs []TabView `json:"tabs"`
+	// Current is the tab that Bench's main window shows. A display's
+	// window's page draws its own tab instead (Windows).
+	Current int `json:"current"`
+	// Active is the window that the user is in, which shows the tab that
+	// Bench acts on: a display's window, by its key, or "" for the main
+	// window (decision 79). Commands and toasts are for it.
+	Active string `json:"active,omitempty"`
+	// Windows are the windows that Bench has on other displays, each with
+	// the tab that it shows, for their pages to draw (decision 79).
+	Windows []WindowView `json:"windows,omitempty"`
+	// Screens are the connected displays, for Tab ▸ Move to Display and
+	// Tab properties, while there are more than one, or while a tab
+	// belongs to a display.
+	Screens []ScreenView `json:"screens,omitempty"`
 	// LastTab is the tab that was current before the current one, which
 	// the last_tab shortcut goes back to and the jump palette lists first,
 	// or -1 if there's none yet.
@@ -259,6 +272,14 @@ type TabView struct {
 	// Root is the tab's own tree, before small-screen changes.
 	Root  *layout.Node `json:"root"`
 	Focus string       `json:"focus"`
+	// Window is the Bench window that shows the tab: a display's window,
+	// by its key, or "" for the main window. Screen is the display that
+	// the tab belongs to, by its name, or "" for the main window's, and
+	// ScreenAway is set while that display isn't connected, so that the
+	// tab shows in the main window until it is (decision 79).
+	Window     string `json:"window,omitempty"`
+	Screen     string `json:"screen,omitempty"`
+	ScreenAway bool   `json:"screenAway,omitempty"`
 	// Apps are the names of the tab's apps, in order, without repeats, and
 	// Windows the number of its items, leaving out hidden ones. Panes is
 	// the number of panes in its own tree (Root), before small-screen
@@ -745,6 +766,10 @@ type TabDraft struct {
 	// Place is the tab's place among the tabs, counting from 1, which gives
 	// it its shortcut. 0 leaves it where it is, or puts a new tab last.
 	Place int `json:"place"`
+	// Screen is the display that the tab shows on, by its name, as a
+	// ScreenView names it, or "" for the main window's display (decision
+	// 79). Nil keeps the tab's display, or gives a new tab none.
+	Screen *string `json:"screen,omitempty"`
 }
 
 // Source is something the add dialog can add to a pane, with AddToPane.

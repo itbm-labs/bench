@@ -19,7 +19,10 @@ func (e *Engine) buildViewLocked() View {
 	d := e.shownDisplayLocked()
 	keys := keysOf(e.cfg.Shortcuts)
 	v := View{
-		Current:          m.Current,
+		Current:          e.mainIndexLocked(),
+		Active:           e.activeKeyLocked(),
+		Windows:          e.windowsViewLocked(),
+		Screens:          e.screensViewLocked(),
 		LastTab:          e.lastTabLocked(),
 		Hold:             e.holdViewLocked(),
 		Display:          e.displayViewLocked(d),
@@ -114,6 +117,9 @@ func (e *Engine) tabViewLocked(i int, t *Tab, keys KeysView) TabView {
 		Focus:        t.Focus,
 		Apps:         []string{},
 		Panes:        len(t.Leaves()),
+		Window:       e.tabWindowLocked(t),
+		Screen:       t.Screen,
+		ScreenAway:   e.screenAwayLocked(t),
 	}
 	tv.Shortcut = tabShortcutText(keys, i)
 	for _, id := range t.ItemIDs() {
@@ -167,7 +173,11 @@ func tabShortcutText(keys KeysView, i int) string {
 
 // displayViewLocked returns the current tab as drawn.
 func (e *Engine) displayViewLocked(d display) DisplayView {
-	dv := DisplayView{Area: e.area, Root: d.root, Focus: d.focus, Compact: d.compact, Panes: []PaneView{}}
+	area := e.area
+	if d.win != nil {
+		area = d.win.area
+	}
+	dv := DisplayView{Area: area, Root: d.root, Focus: d.focus, Compact: d.compact, Panes: []PaneView{}}
 	if d.root == nil {
 		return dv
 	}

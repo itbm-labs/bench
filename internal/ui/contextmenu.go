@@ -234,11 +234,12 @@ type contextMenu struct {
 	// menu shown last, which it lets go of as the next one opens, by
 	// when that menu's choice has long been made.
 	menu *application.Menu
-	// open shows the registered context menu at a point in the main
-	// window's web view and returns once it has closed: in the app,
+	// open shows the registered context menu at a point in the web view
+	// of one of Bench's windows, the main window for "" or a display's by
+	// its key (decision 79), and returns once it has closed: in the app,
 	// WebviewWindow.OpenContextMenu, which waits for the main thread
 	// while AppKit runs the menu.
-	open func(x, y int) error
+	open func(window string, x, y int) error
 	// wait is how long to wait for the choice once the menu has closed
 	// (choiceWait; less in tests).
 	wait time.Duration
@@ -261,7 +262,7 @@ func (c *contextMenu) show(m workspace.Menu) (string, error) {
 		}
 	})
 	c.menu.Append(built)
-	if err := c.open(int(math.Round(m.X)), int(math.Round(m.Y))); err != nil {
+	if err := c.open(m.Window, int(math.Round(m.X)), int(math.Round(m.Y))); err != nil {
 		return "", err
 	}
 	select {

@@ -1,5 +1,5 @@
 // Tab properties: a sheet for a tab's own name, place among the tabs,
-// colour, layout, and small-screen setting, or a new tab's, saved with
+// colour, display, layout, and small-screen setting, or a new tab's, saved with
 // SaveTab. It opens from a tab's menu (right-click a tab), the jump
 // palette, Tab ▸ Tab Properties…, and + for a new tab. A new tab can start
 // with an empty layout, or with windows that are open (fromwindows.js),
@@ -8,7 +8,7 @@
 // The settings that apply to every tab are in the Settings dialog
 // (settings.js).
 
-import { call, errorText } from './bridge.js';
+import { WINDOW, call, errorText } from './bridge.js';
 import { act, closeOverlay, openerKey, store, toast, update } from './state.js';
 import { GRIP } from './dialogs.js';
 import {
@@ -72,6 +72,12 @@ export function openEditor(index, opts = {}) {
     // place is the place among the tabs chosen for the tab, counting from
     // 1, or 0 to leave it where it is, or put a new tab last (placeOf).
     place: 0,
+    // screen is the display chosen for the tab, by its name, as the
+    // Display field shows it, and screenStart what it showed as the
+    // editor opened (screenOf): Save sends it only if it changed, or for
+    // a new tab made in a display's window, which goes on that display.
+    screen: '',
+    screenStart: '',
     // The preview starts as the tab's own tree, until PreviewTree answers.
     preview: tab ? tab.root : null,
     previewSeq: 0,
@@ -87,6 +93,7 @@ export function openEditor(index, opts = {}) {
     presetChosen: false,
     back: index < 0 && opts.back ? opts.back : null,
   };
+  ui.editor.screen = ui.editor.screenStart = screenOf(view, tab);
   ui.pendingFocus = 'tab-name';
   if (index < 0 && opts.start === 'windows') {
     setStartOf(ui.editor, 'windows');
@@ -109,6 +116,7 @@ function stateOf(d) {
     smallScreens: d.smallScreens,
     colour: d.colour,
     place: d.place > 0 && d.place !== d.index + 1 ? d.place : 0,
+    screen: d.screen,
     start: d.start,
     ticked: d.win ? [...d.win.ticked].sort() : null,
   });
@@ -205,6 +213,58 @@ export function setColour(id) {
   update();
 }
 
+// setScreen chooses the draft's display, by its name.
+export function setScreen(name) {
+  const d = store.ui.editor;
+  if (!d) return;
+  d.screen = String(name || '');
+  update();
+}
+
+// screenOf returns the display that the Display field starts with: the
+// tab's own display, by its name, connected or not, or for a tab that
+// belongs to none, or a new tab, the display of the window it's made in:
+// the main window's, or a display's window's (decision 79).
+function screenOf(view, tab) {
+  const screens = view.screens || [];
+  if (tab && tab.screen) return tab.screen;
+  const own = WINDOW && (view.windows || []).find((w) => w.key === WINDOW);
+  if (!tab && own) return own.screen;
+  const main = screens.find((sc) => sc.main);
+  return main ? main.name : '';
+}
+
+// screenShown reports whether Tab properties has a Display field: while Go
+// lists the displays (View.screens), when there's more than one, or the
+// tab belongs to one.
+function screenShown(view, d) {
+  const screens = view.screens || [];
+  if (!screens.length) return false;
+  const tab = d.index >= 0 ? view.tabs[d.index] : null;
+  return screens.length > 1 || Boolean(tab && tab.screen);
+}
+
+// screenText says where the draft's tab shows with the display chosen.
+function screenText(view, d) {
+  const sc = (view.screens || []).find((x) => x.name === d.screen);
+  if (!sc) return 'This display isn\u2019t connected, so the tab is in Bench\u2019s main window until it\u2019s back.';
+  if (sc.main) return 'The tab shows in Bench\u2019s main window, wherever that is.';
+  return 'The tab shows in Bench\u2019s window on ' + sc.name + '. While that display isn\u2019t connected, it\u2019s in the main window.';
+}
+
+// screenHTML returns the choice of display: each connected display, the
+// main window's named so, and the tab's own while it isn't connected.
+function screenHTML(view, d) {
+  if (!screenShown(view, d)) return '';
+  const screens = view.screens || [];
+  const options = screens.map((sc) => ({ name: sc.name, label: sc.main ? sc.name + ' (main window)' : sc.name }));
+  if (d.screen && !screens.some((sc) => sc.name === d.screen)) options.push({ name: d.screen, label: d.screen + ' (not connected)' });
+  return '<div class="editor-row screen-row"><h3><label for="tab-screen">Display</label></h3>'
+    + '<select class="select-input" id="tab-screen" data-key="tab-screen" aria-describedby="tab-screen-text">'
+    + options.map((o) => '<option value="' + esc(o.name) + '"' + (o.name === d.screen ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('')
+    + '</select><p id="tab-screen-text" aria-live="polite">' + esc(screenText(view, d)) + '</p></div>';
+}
+
 // setName changes the draft's name. The field keeps what's typed in it
 // without a redraw, so the note under it, which says what the tab will be
 // called, changes in place.
@@ -292,14 +352,17 @@ function shortcutText(view, d) {
 // draftOf returns the TabDraft that SaveTab takes. Go numbers the name if
 // it's taken (nameNote). It has a place only if one was chosen. A tab of
 // windows with no name typed is named after the first one's app, by Go.
-// Its colour is '' for none.
+// Its colour is '' for none. It has a display only if one was chosen, or
+// for a new tab made in a display's window (screenOf).
 export function draftOf(d) {
+  const screen = d.screen !== d.screenStart || (d.index < 0 && WINDOW && d.screen);
   return {
     name: d.name.trim() || (d.start === 'windows' ? '' : 'Untitled'),
     preset: d.preset,
     smallScreens: d.smallScreens,
     colour: d.colour,
     ...(d.place > 0 ? { place: d.place } : {}),
+    ...(screen ? { screen: d.screen } : {}),
   };
 }
 
@@ -500,6 +563,7 @@ export function renderEditor(view, ui) {
     + '<p class="field-note" id="tab-place-note" aria-live="polite">' + esc(placeNote(view, d)) + '</p></div></div></div>'
     + '<div class="dialog-body" data-scroll="editor-body">'
     + colourHTML(d)
+    + screenHTML(view, d)
     + (windows ? renderWindowsChoice(view, d) : '')
     + '<div class="editor-row"><h3>Layout</h3><p id="layout-text"' + (windows ? ' aria-live="polite"' : '') + '>' + esc(layoutText(d)) + '</p></div>'
     + '<div class="presets" role="radiogroup" aria-label="Layout presets">' + presets + '</div>'

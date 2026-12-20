@@ -34,6 +34,7 @@ import (
 
 	"github.com/itbm/bench/frontend"
 	"github.com/itbm/bench/internal/control"
+	"github.com/itbm/bench/internal/layout"
 	"github.com/itbm/bench/internal/platform"
 	"github.com/itbm/bench/internal/term"
 	"github.com/itbm/bench/internal/update"
@@ -76,6 +77,15 @@ type Options struct {
 	// web pages' windows (mac.Platform.TagPopOutWindow). Nil in the
 	// preview.
 	TagPopOut func(nsWindow unsafe.Pointer, itemID string)
+	// AttachScreen is given each display's window's NSWindow, with its key
+	// and the display's visible area in global coordinates, once the
+	// window exists and whenever the display's area changes, for it to fill
+	// that area at Bench's level, below the docked windows, and to hold
+	// the web views of its pages; DetachScreen is given its key as it
+	// closes (mac.Platform.AttachScreenWindow and DetachScreenWindow,
+	// decision 79). Nil in the preview.
+	AttachScreen func(nsWindow unsafe.Pointer, key string, frame layout.Rect)
+	DetachScreen func(key string)
 	// SlideDown is given the drop-down terminal's NSWindow as it's to
 	// show, with its height as a fraction of its screen's height, to slide
 	// it down from the top of the screen and give it the keyboard without
@@ -425,6 +435,17 @@ func (r *runner) run(app *application.App) error {
 		}
 		return r.native.main
 	}
+	// benchWindow is one of Bench's windows: the main window, for "", or a
+	// display's window, by its key (decision 79).
+	benchWindow := func(key string) *application.WebviewWindow {
+		if key == "" {
+			return mainWindow()
+		}
+		if r.native == nil {
+			return nil
+		}
+		return r.native.screenWindow(key)
+	}
 	e, err := newEngine(workspace.Options{
 		Platform:      r.opts.Platform,
 		NewTerms:      r.opts.NewTerms,
@@ -439,7 +460,7 @@ func (r *runner) run(app *application.App) error {
 		LatestRelease: latestRelease(r.opts.Version),
 		Updater:       r.opts.Updater,
 		ChooseFolder:  folderChooser(app, mainWindow),
-		ShowMenu:      menuShower(app, mainWindow),
+		ShowMenu:      menuShower(app, benchWindow),
 	})
 	if err != nil {
 		r.letLockGo()
@@ -498,6 +519,8 @@ func (r *runner) setUpNative(keys *shortcutSet) {
 	n.dropFiles = r.engine.DropFiles
 	n.command = r.emitter.Command
 	n.tagPopOut = r.opts.TagPopOut
+	n.attachScreen = r.opts.AttachScreen
+	n.detachScreen = r.opts.DetachScreen
 	n.slideDown = r.opts.SlideDown
 	n.slideUp = r.opts.SlideUp
 	n.toggleDropdown = r.engine.ToggleDropdown

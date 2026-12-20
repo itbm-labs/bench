@@ -685,7 +685,7 @@ func (e *Engine) ReopenTab(name string) error {
 		e.unlock()
 		return err
 	}
-	t.Colour = ct.Colour
+	t.Colour, t.Screen = ct.Colour, ct.Screen
 	e.cfg = cfg
 	e.closedTabs = slices.Delete(e.closedTabs, ci, ci+1)
 	e.forgetUndoLocked()

@@ -1,12 +1,14 @@
 // Bench's UI: the entry point. It asks Go for the View, draws it, and turns
 // clicks, keys, and drags into calls to Go's bound methods.
 
-import { call, errorText, on, onConnected } from './bridge.js';
+import {
+  WINDOW, call, claimWindow, errorText, isActiveWindow, noteActiveWindow, on, onConnected,
+} from './bridge.js';
 import {
   act, closeMenu, closeOverlay, dropSwitch, isDemo, noteNotices, overlaySent, resendOverlay, runToastAction, setCommander, setRenderer,
   settleSwitch, showSwitch, store, toast, update, watchToast,
 } from './state.js';
-import { contentPoint, demoToolOn, focusedPaneID, itemOf, sentence, shownInFocus, tabsOf } from './util.js';
+import { contentPoint, demoToolOn, focusedPaneID, inThisWindow, itemOf, sentence, shownInFocus, tabsOf } from './util.js';
 import { focusTerminal, installRenderDeferral, measure, pressOutsideDropdown, render, syncSlim } from './render.js';
 import { installDrag } from './drag.js';
 import { installDialogs } from './dialogs.js';
@@ -24,7 +26,7 @@ import {
   addTicked, backToList, clickRow, openAdd, openPalette, showInBench, submitURL, tickRow, togglePalette, typeURL,
 } from './palette.js';
 import {
-  deleteTab, openEditor, resetLayout, save, setColour, setName, setPlace, setPreset, setSmallScreens, setStart,
+  deleteTab, openEditor, resetLayout, save, setColour, setName, setPlace, setPreset, setScreen, setSmallScreens, setStart,
 } from './editor.js';
 import { tickApp, tickWindow, toggleOthers } from './fromwindows.js';
 import {
@@ -81,15 +83,45 @@ function whenViewed(f) {
   if (early.length > EARLY_MAX) early.shift();
 }
 
-// setView draws a View from Go.
+// setView draws a View from Go, as this page's window shows it (ownView).
 function setView(v) {
   if (!v || !Array.isArray(v.tabs) || !v.tabs.length) return;
-  store.view = v;
+  noteActiveWindow(v.active);
+  raw = v;
+  const own = ownView(v);
+  // A display's window that Go no longer lists is closing: its page keeps
+  // what it drew until it goes.
+  if (!own) return;
+  store.view = own;
   settleSwitch(v);
   noteNotices(v);
   update();
   sendDemoWidth(v);
   for (const f of early.splice(0)) f();
+}
+
+// raw is the latest View from Go, as Go sent it, for what the other
+// windows show (commandHere).
+let raw = null;
+
+// ownView returns the View as this page's window shows it (decision 79).
+// Go's View has the main window's tab as current, and each display's
+// window's tab in its Windows: a display's window's page draws its own,
+// or nothing once Go no longer lists it. A window that the user isn't in
+// doesn't show the hold after last_tab's shortcut, which is for the
+// window they're in.
+function ownView(v) {
+  let own = v;
+  if (WINDOW) {
+    const w = (v.windows || []).find((x) => x.key === WINDOW);
+    if (!w) return null;
+    own = {
+      ...v, current: w.current, display: w.display, sizeClass: w.sizeClass, sizeReason: w.sizeReason || '',
+      windowWidth: w.windowWidth, density: w.density,
+    };
+  }
+  if ((v.active || '') !== WINDOW && v.hold) own = { ...own, hold: null };
+  return own;
 }
 
 // onState draws a bench:state event's View.
@@ -101,7 +133,7 @@ function onState(v) {
 // sendDemoWidth tells Go the browser's width the first time the browser
 // preview shows "Fit to browser", since Go can't measure it.
 function sendDemoWidth(v) {
-  if (demoWidthSent || !v.demo) return;
+  if (demoWidthSent || !v.demo || WINDOW) return;
   demoWidthSent = true;
   if ((v.demo.screen || 'fit') === 'fit') act('SetDemoScreen', 'fit', window.innerWidth);
 }
@@ -325,6 +357,9 @@ let pressTarget = null;
 function onPointerDown(e) {
   pressTarget = e.target;
   pressOutsideDropdown(e.target);
+  // A press in one of Bench's windows makes it the one the user is in
+  // (decision 79).
+  claimWindow();
 }
 
 // onBackdropDown keeps the focus where it is in a dialog when the button
@@ -570,6 +605,7 @@ function onChange(e) {
   else if (t.dataset.win) tickWindow(t.dataset.win, t.checked);
   else if (t.dataset.winApp) tickApp(t.dataset.winApp, t.dataset.winWhere, t.checked);
   else if (t.id === 'tab-place') setPlace(t.value);
+  else if (t.id === 'tab-screen') setScreen(t.value);
 }
 
 // editing reports whether Tab properties is open for tab index.
@@ -597,6 +633,7 @@ function runCommand(cmd) {
   }
   const { ui } = store;
   const name = cmd && typeof cmd === 'object' ? cmd.name : cmd;
+  if (!commandHere(name, cmd)) return;
   if (ui.nativeMenu && AFTER_NATIVE_MENU.has(name)) {
     whenNoNativeMenu(() => runCommand(cmd));
     return;
@@ -661,6 +698,41 @@ function runCommand(cmd) {
   }
 }
 
+// commandHere reports whether this page runs a command from Go, as each of
+// Bench's windows has a page of its own (decision 79). The window that the
+// user is in runs the commands, as it shows the tab that they're for. A
+// switch to a tab shows in the tab's window, and a refused switch is
+// dropped wherever it shows. Each window focuses a terminal that Go asks
+// to focus once it draws it, which may be after the command, as it
+// waits for the View that shows it. Files dropped on a terminal are typed
+// into it once: by the window that the user is in, if it shows it, or
+// else by one that does.
+function commandHere(name, cmd) {
+  switch (name) {
+    case 'switching': return inThisWindow(store.view.tabs[Number(cmd.tab) || 0]);
+    case 'switch-refused':
+    case 'focus-terminal': return true;
+    case 'paste-terminal':
+      if (!raw || !(raw.windows || []).length) return true;
+      if (!showsItem(store.view.display, cmd.itemId)) return false;
+      return isActiveWindow() || !showsItem(activeDisplay(), cmd.itemId);
+    default: return isActiveWindow();
+  }
+}
+
+// activeDisplay returns the tab that the window the user is in shows, as
+// drawn (View.display, or its window's).
+function activeDisplay() {
+  if (!raw || !raw.active) return raw && raw.display;
+  const w = (raw.windows || []).find((x) => x.key === raw.active);
+  return w ? w.display : null;
+}
+
+// showsItem reports whether a tab, as drawn, shows an item in a pane.
+function showsItem(display, id) {
+  return Boolean(display && id) && (display.panes || []).some((p) => p.active === id);
+}
+
 // renameCurrentTab turns the current tab's name into a field, to type a
 // new one, closing any menu or dialog first, as the tab strip is under
 // them.
@@ -679,6 +751,8 @@ function showToast(msg) {
     whenViewed(() => showToast(msg));
     return;
   }
+  // The window that the user is in shows Go's toasts (decision 79).
+  if (!isActiveWindow()) return;
   if (typeof msg === 'string') toast(msg);
   else if (msg && msg.text) toast(msg.text, msg.action, msg.second);
   else if (msg) toast(msg.message);
@@ -721,7 +795,7 @@ async function ready() {
   for (let attempt = 1; ; attempt++) {
     const seen = stateEvents;
     try {
-      const v = await call('Ready');
+      const v = await readyCall();
       terminals.attachAgain();
       const told = overlaySent();
       if (stateEvents === seen) setView(v);
@@ -741,6 +815,12 @@ async function ready() {
   }
 }
 
+// readyCall asks Go for the View, as Ready does for the main window, and
+// ReadyWindow for a display's window (decision 79).
+function readyCall() {
+  return WINDOW ? call('ReadyWindow', WINDOW) : call('Ready');
+}
+
 // catchUp asks Go for the View again when the browser preview's event
 // socket opens, because events sent before it opened are lost. Ready lowers
 // Bench's window, and forgets which terminals it draws, so it then tells
@@ -749,7 +829,7 @@ async function catchUp() {
   if (!readyAsked) return;
   const seen = stateEvents;
   try {
-    const v = await call('Ready');
+    const v = await readyCall();
     terminals.attachAgain();
     if (stateEvents === seen) setView(v);
   } catch {
@@ -773,7 +853,7 @@ function watchSize() {
   let timer = null;
   window.addEventListener('resize', () => {
     measure();
-    if (!isDemo() || (store.view.demo.screen || 'fit') !== 'fit') return;
+    if (!isDemo() || WINDOW || (store.view.demo.screen || 'fit') !== 'fit') return;
     clearTimeout(timer);
     timer = setTimeout(() => act('SetDemoScreen', 'fit', window.innerWidth), 100);
   });
@@ -794,6 +874,10 @@ async function boot() {
   document.addEventListener('focusout', onRenameFocusOut);
   document.addEventListener('change', onChange);
   window.addEventListener('blur', onBlur);
+  // The window that has the keyboard is the one the user is in.
+  window.addEventListener('focus', () => claimWindow());
+  // A display's window's page draws its terminals as a view of their own.
+  if (WINDOW) terminals.setViewKey(WINDOW);
   installRenderDeferral();
   installDrag();
   installDialogs();

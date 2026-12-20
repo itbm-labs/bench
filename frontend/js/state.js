@@ -2,8 +2,8 @@
 // what's local to it: open menus and dialogs, the palette's query, a drag in
 // progress.
 
-import { call, errorText } from './bridge.js';
-import { activeKey, contentOrigin, esc, focusKey, itemOf, shownInFocus, termOfKey } from './util.js';
+import { WINDOW, call, errorText } from './bridge.js';
+import { activeKey, contentOrigin, esc, focusKey, inThisWindow, itemOf, shownInFocus, termOfKey } from './util.js';
 
 // store holds the latest View from Go and the UI's own state.
 export const store = {
@@ -204,7 +204,8 @@ let switchTimer = 0;
 // what it shows, or null for the current tab.
 export function showSwitch(index, ms = SWITCH_WAIT_MS) {
   const { ui, view } = store;
-  if (!view || !view.tabs[index] || (index === view.current && !ui.switching)) return null;
+  // A tab in another of Bench's windows shows as current there.
+  if (!view || !inThisWindow(view.tabs[index]) || (index === view.current && !ui.switching)) return null;
   const s = { index };
   ui.switching = s;
   waitSwitch(s, ms);
@@ -261,10 +262,14 @@ export async function switchTab(index, step = 0) {
 
 // stepTarget returns the tab that a step to the next (1) or previous (-1)
 // tab goes to, from the one shown as current, wrapping, or -1 without a
-// View.
+// View. It steps through this window's tabs, as Go's StepTab does
+// (decision 79).
 export function stepTarget(view, step) {
-  const n = view && view.tabs ? view.tabs.length : 0;
-  return n ? ((shownCurrent(view) + step) % n + n) % n : -1;
+  const mine = view && view.tabs ? view.tabs.flatMap((t, i) => (inThisWindow(t) ? [i] : [])) : [];
+  const n = mine.length;
+  if (!n) return -1;
+  const at = Math.max(0, mine.indexOf(shownCurrent(view)));
+  return mine[((at + step) % n + n) % n];
 }
 
 // lanes hold calls that must reach Go in order, by key. Go can handle calls
@@ -689,7 +694,9 @@ export function syncOverlay() {
   const open = overlayOpen();
   if (open === overlayReported) return;
   overlayReported = open;
-  actLatest('overlay', 'SetOverlay', open);
+  // A display's window's page raises its own window (decision 79).
+  if (WINDOW) actLatest('overlay', 'SetWindowOverlay', WINDOW, open);
+  else actLatest('overlay', 'SetOverlay', open);
 }
 
 // resendOverlay tells Go again whether anything that needs raised mode is

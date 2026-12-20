@@ -77,10 +77,16 @@ func (e *Engine) lookLocked() string {
 // shownDensityLocked returns the density in use as the View draws it: for
 // the density that Settings previews, or else the setting.
 func (e *Engine) shownDensityLocked() string {
+	return e.shownDensityInLocked(nil)
+}
+
+// shownDensityInLocked returns the density in use in a window as the View
+// draws it: the main window, for nil, or a display's window.
+func (e *Engine) shownDensityInLocked(w *benchWin) string {
 	if e.preview != nil && e.preview.Density != "" {
-		return densityFor(e.preview.Density, e.sizeClassLocked())
+		return densityFor(e.preview.Density, e.sizeClassInLocked(w))
 	}
-	return e.densityLocked()
+	return e.densityInLocked(w)
 }
 
 // shownTitleBarLocked returns the title bar's density as the View draws
@@ -93,13 +99,19 @@ func (e *Engine) shownTitleBarLocked() string {
 	return e.shownDensityLocked()
 }
 
-// shownDisplayLocked returns the current tab as the View draws it: as
-// arranged, or with the gap and the pane headers' density that Settings
+// shownDisplayLocked returns the main window's tab as the View draws it:
+// as arranged, or with the gap and the pane headers' density that Settings
 // previews.
 func (e *Engine) shownDisplayLocked() display {
+	return e.shownDisplayInLocked(nil)
+}
+
+// shownDisplayInLocked returns the tab that a window shows as the View
+// draws it: the main window, for nil, or a display's window.
+func (e *Engine) shownDisplayInLocked(w *benchWin) display {
 	gap := e.cfg.Settings.Gap
 	if e.preview != nil && e.preview.Gap >= 0 {
 		gap = e.preview.Gap
 	}
-	return e.displayWithLocked(gap, e.shownDensityLocked())
+	return e.displayOfLocked(w, gap, e.shownDensityInLocked(w))
 }

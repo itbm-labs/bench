@@ -18,6 +18,10 @@ type Menu struct {
 	Entries []MenuEntry `json:"entries"`
 	X       float64     `json:"x"`
 	Y       float64     `json:"y"`
+	// Window is the Bench window that the menu opens in, at X and Y: a
+	// display's window, by its key, or "" for the main window (decision
+	// 79).
+	Window string `json:"window,omitempty"`
 }
 
 // MenuEntry is one line of a Menu, one of:

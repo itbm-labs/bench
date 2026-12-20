@@ -19,11 +19,6 @@
 
 #include <stdatomic.h>
 
-// The level Bench's window normally sits at: just below normal windows. A
-// macro rather than a constant, since NSNormalWindowLevel isn't a constant
-// expression in every SDK.
-#define BenchLevel (NSNormalWindowLevel - 1)
-
 // BenchWebContainer holds the Web items' web views, above the UI's own web
 // view. It's flipped, so its coordinates are content coordinates (top-left
 // origin, y down) and a web view's frame is its pane body as Go sends it.
@@ -129,9 +124,7 @@ WKWebView *benchUIWebView(void) {
 	return gUIWebView;
 }
 
-// benchFindUIWebView finds Wails' web view in window: the window's webView
-// property, or else the first web view in its content view.
-static WKWebView *benchFindUIWebView(NSWindow *window) {
+WKWebView *_Nullable benchFindUIWebView(NSWindow *window) {
 	if ([window respondsToSelector:NSSelectorFromString(@"webView")]) {
 		id view = [window valueForKey:@"webView"];
 		if ([view isKindOfClass:[WKWebView class]]) {
@@ -222,7 +215,7 @@ void benchActivateBench(void) {
 // windows, such as Acknowledgements, a popped-out terminal, or a page's
 // popup, rather than Bench's own window or a sheet on it.
 static BOOL benchOtherWindow(NSWindow *window) {
-	return window != nil && window != gWindow && window.sheetParent != gWindow && window.level == NSNormalWindowLevel;
+	return window != nil && window != gWindow && window.sheetParent != gWindow && window.level == NSNormalWindowLevel && benchScreenWindowKey(window) == nil;
 }
 
 // benchOtherWindowKey reports whether another of Bench's ordinary windows
@@ -252,6 +245,7 @@ static NSWindowLevel benchLevelNow(void) {
 // Bench to come forward. The web views stay hidden while Bench is raised,
 // whether or not it's active.
 static void benchActiveChanged(void) {
+	benchUpdateScreenLevels();
 	if (gWindow == nil) {
 		return;
 	}
@@ -342,6 +336,17 @@ static void benchMakeFirstResponder(NSView *_Nullable view) {
 }
 
 void benchFocusView(NSView *view) {
+	NSWindow *screenWindow = view != nil ? view.window : nil;
+	if (screenWindow != nil && screenWindow != gWindow && benchScreenWindowKey(screenWindow) != nil) {
+		// A web view in a display's window (decision 79), which is hidden
+		// while that window is raised.
+		benchActivateBench();
+		[screenWindow makeKeyAndOrderFront:nil];
+		if (!view.hiddenOrHasHiddenAncestor) {
+			[screenWindow makeFirstResponder:view];
+		}
+		return;
+	}
 	if (gWindow == nil) {
 		return;
 	}
@@ -361,6 +366,15 @@ void benchFocusView(NSView *view) {
 void benchYieldFocusFrom(NSView *view) {
 	if (gShownFocus == view) {
 		gShownFocus = nil; // It isn't to be shown after all.
+	}
+	NSWindow *screenWindow = view.window;
+	if (screenWindow != nil && screenWindow != gWindow && benchScreenWindowKey(screenWindow) != nil) {
+		NSResponder *responder = screenWindow.firstResponder;
+		WKWebView *ui = benchFindUIWebView(screenWindow);
+		if (ui != nil && [responder isKindOfClass:[NSView class]] && [(NSView *)responder isDescendantOf:view]) {
+			[screenWindow makeFirstResponder:ui];
+		}
+		return;
 	}
 	if (gWindow != nil && view.window == gWindow && benchIsFocusedIn(view)) {
 		benchMakeFirstResponder(nil);
@@ -451,10 +465,10 @@ static void benchNotePress(NSEvent *event) {
 	if (lastDown <= event.timestamp + BenchPressSlack) {
 		atomic_store(&gBenchPress, ((uint64_t)1 << 32) | count);
 	}
-	if (gWindow == nil || event.window != gWindow) {
+	if (event.window == nil || (event.window != gWindow && benchScreenWindowKey(event.window) == nil)) {
 		return;
 	}
-	NSString *itemID = benchWebItemAtPoint(gWindow, event.locationInWindow);
+	NSString *itemID = benchWebItemAtPoint(event.window, event.locationInWindow);
 	if (itemID != nil) {
 		benchEmitItem(BENCH_EV_WEB_FOCUSED, itemID, nil, nil);
 	}
@@ -571,6 +585,21 @@ static void benchObserve(NSNotificationName name, id _Nullable object, void (^ha
 	[gWindowTokens addObject:token];
 }
 
+NSView *_Nullable benchMakeWebContainer(NSWindow *window, NSView *_Nullable reference) {
+	NSView *content = window.contentView;
+	if (content == nil) {
+		return nil;
+	}
+	// Exactly over the UI's web view (see benchReferenceView), resizing as
+	// it does, so that the container's coordinates are the UI's.
+	NSRect frame = reference != nil && reference != content ? [content convertRect:reference.bounds fromView:reference] : content.bounds;
+	BenchWebContainer *container = [[BenchWebContainer alloc] initWithFrame:frame];
+	container.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	// Above every other subview, the UI's web view among them.
+	[content addSubview:container positioned:NSWindowAbove relativeTo:nil];
+	return container;
+}
+
 static void benchAttachOnMain(NSWindow *window) {
 	if (window == gWindow || benchStopped()) {
 		return;
@@ -605,18 +634,10 @@ static void benchAttachOnMain(NSWindow *window) {
 	benchAcceptFirstMouse();
 	benchPassThroughTitlebar(window);
 
-	NSView *content = window.contentView;
-	if (content != nil) {
-		// Exactly over the UI's web view (see benchReferenceView), resizing
-		// as it does, so that the container's coordinates are the UI's.
-		NSView *reference = benchReferenceView();
-		NSRect frame = reference != nil && reference != content ? [content convertRect:reference.bounds fromView:reference] : content.bounds;
-		BenchWebContainer *container = [[BenchWebContainer alloc] initWithFrame:frame];
-		container.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+	NSView *container = benchMakeWebContainer(window, benchReferenceView());
+	if (container != nil) {
 		container.hidden = gRaised;
-		// Above every other subview, the UI's web view among them.
-		[content addSubview:container positioned:NSWindowAbove relativeTo:nil];
-		gContainer = container;
+		gContainer = (BenchWebContainer *)container;
 		benchWebAttachContainer(container);
 	}
 
@@ -666,6 +687,7 @@ static void benchAttachOnMain(NSWindow *window) {
 			if (gWindow != nil) {
 				gWindow.level = benchLevelNow();
 			}
+			benchUpdateScreenLevels();
 		});
 	}
 	benchObserve(NSWindowWillCloseNotification, window, ^{

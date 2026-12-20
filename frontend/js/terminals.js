@@ -26,10 +26,11 @@ import { setDropTarget } from './drops.js';
 const sessions = new Map();
 
 // viewKey names this window's view of its terminals to Go (TermAttach and
-// TermDetach): "main" in Bench's main window, and "own" in a terminal's
-// own window, popped out or the drop-down (setViewKey). Go forgets the
-// main window's views when it loads again (Ready), and those of a
-// terminal's own window when the window closes.
+// TermDetach): "main" in Bench's main window, its key in a display's
+// window (decision 79), and "own" in a terminal's own window, popped out
+// or the drop-down (setViewKey). Go forgets the main window's views when
+// it loads again (Ready), a display's window's when it does (ReadyWindow),
+// and those of a terminal's own window when the window closes.
 let viewKey = 'main';
 
 // viewCalls holds, by item ID, the last TermAttach or TermDetach that this
@@ -1148,7 +1149,7 @@ export function write(data) {
 }
 
 // setViewKey names this window's view of its terminals to Go (viewKey):
-// "own" in a terminal's own window.
+// "own" in a terminal's own window, and its key in a display's window.
 export function setViewKey(key) {
   viewKey = key;
 }

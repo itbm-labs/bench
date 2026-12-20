@@ -230,6 +230,13 @@ kbd { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); 
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .proto-bar .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--text-strong); background: var(--bg-control-on); }
+/* The links that open the displays' windows' pages (decision 79). */
+.proto-windows { display: inline-flex; gap: 8px; }
+.proto-windows[hidden] { display: none; }
+.proto-windows a { text-decoration: none; }
+/* A display's window's page pretends nothing of its own: the main
+   window's demo bar does. */
+.display-window :is(#screen-picker, #demo-simulate-group) { display: none; }
 /* Simulate shows the things the preview can pretend happen below it, as a
    list of buttons over Bench's window (simulate.js). */
 .proto-simulate { position: relative; display: inline-flex; }
@@ -299,6 +306,9 @@ kbd { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); 
    double-click on a tab renames it, rather than zoom the window as a
    double-click on the title bar does. */
 .is-app .titlebar .tab { --wails-draggable: no-drag; }
+/* A display's window has no traffic lights, and doesn't move: it fills
+   its display (decision 79). */
+.is-app.display-window .titlebar { padding-left: 12px; --wails-draggable: no-drag; }
 .traffic { display: flex; gap: 8px; padding-right: 8px; }
 .traffic span { width: 12px; height: 12px; border-radius: 50%; }
 .traffic span:nth-child(1) { background: #FF5F57; }

@@ -65,6 +65,9 @@ place. Bench groups your windows by task instead:
 - **Fit any screen.** On a monitor or a MacBook, apps sit side by side.
   In a narrow window, such as half of a MacBook's screen, Bench changes to
   a compact layout by itself.
+- **Use every display.** Put a tab on a display of its own, and Bench
+  shows it there beside the main window. Unplug from a dock, and the tabs
+  join the main window until the display comes back.
 - **Set it up without a config file.** Choose layouts in a visual editor,
   and drag windows where you want them.
 
