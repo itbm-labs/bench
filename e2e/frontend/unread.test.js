@@ -193,49 +193,41 @@ test('the overview shows each tab\'s unread total, and the counts of the windows
   assert.equal(await page.textContent('#overview-card-0 .overview-shown .overview-unread'), '3');
 });
 
-test('in the smallest window, the sub-tabs\' counts show, and the current tab keeps its × in view', async (t) => {
+test('in the smallest window, the current tab keeps its count and its × in view, with the sub-tabs\' counts in the row below', async (t) => {
   // measure gives the current tab's and the strips' sizes, whether the
-  // tab's × is in its strip and takes a click there, and how much of the
-  // first sub-tab's title shows.
+  // tab's × is in its strip and takes a click there, whether the sub-tabs
+  // are below the title bar, and how much of the first sub-tab's title
+  // shows.
   const measure = (page) => page.evaluate(() => {
     const box = (el) => el.getBoundingClientRect();
     const tab = document.querySelector('.tab[aria-selected="true"]');
     const strip = box(document.querySelector('.tabs'));
     const cross = box(tab.querySelector('.close-cross'));
     const hit = document.elementFromPoint(cross.x + cross.width / 2, cross.y + cross.height / 2);
-    const subtabs = box(document.querySelector('.title-pane .subtabs'));
-    const title = box(document.querySelector('.title-pane .subtab .subtab-title'));
+    const subtabs = box(document.querySelector('.pane-header .subtabs'));
+    const title = box(document.querySelector('.pane-header .subtab .subtab-title'));
     return {
-      tab: Math.round(box(tab).width),
-      tabs: Math.round(strip.width),
-      subtabs: Math.round(subtabs.width),
       crossInStrip: cross.left >= strip.left && cross.right <= strip.right + 0.5,
       crossHit: Boolean(hit && hit.closest('.close-cross')),
+      below: subtabs.top >= box(document.getElementById('titlebar')).bottom,
       titleShown: Math.round(Math.min(title.right, subtabs.right) - title.left),
       overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     };
   });
-  const small = { viewport: { width: 640, height: 480 } };
-  // Without counts, for comparison.
-  const plain = await openBench({ world: defaultWorld({ current: 0, screenWidth: 1512 }), ...small });
-  await plain.page.waitForSelector('.title-pane .subtab');
-  const before = await measure(plain.page);
-  await plain.close();
-
-  const { page, close } = await openBench({ world: unreadWorld({ screenWidth: 1512 }), ...small });
+  const { page, close } = await openBench({ world: unreadWorld({ screenWidth: 1512 }), viewport: { width: 640, height: 480 } });
   t.after(close);
   await page.waitForSelector(sub('w1') + ' .subtab-unread');
   assert.equal(await page.textContent(sub('w1') + ' .subtab-unread'), '3');
-  // The current tab's sub-tabs are beside it, in the title bar, with their
-  // counts: it has no pill of its own, which would push its × out of its
-  // strip, but its tooltip and a screen reader still have its total.
-  assert.equal(await page.$(tab(0) + ' .tab-unread'), null);
+  // The current tab's sub-tabs are in a row of their own, below the title
+  // bar, so the tab has room for its pill, as the other tabs do.
+  assert.equal(await page.textContent(tab(0) + ' .tab-unread'), '15');
   assert.ok((await page.getAttribute(tab(0), 'title')).split('\n').includes('15 unread'));
   assert.equal(await page.getByRole('tab', { name: /^Comms ?, 15 unread$/, selected: true }).count(), 1);
-  const after = await measure(page);
-  assert.deepEqual(after, { ...before, titleShown: after.titleShown }, 'the title bar is laid out as without counts');
-  assert.ok(after.crossInStrip && after.crossHit, JSON.stringify(after));
-  assert.equal(after.overflow, false);
+  const got = await measure(page);
+  assert.ok(got.crossInStrip && got.crossHit && got.below, JSON.stringify(got));
+  // The first sub-tab keeps at least what a full strip leaves a title.
+  assert.ok(got.titleShown >= 54, JSON.stringify(got));
+  assert.equal(got.overflow, false);
   // The other tabs still show their totals.
   assert.equal(await page.textContent(tab(2) + ' .tab-unread'), '4');
 });
@@ -293,15 +285,17 @@ test('in a full strip, a sub-tab with marks is wider by them, so that its × cov
     assert.deepEqual(await clearOfCross(page, id), { clear: true, pillHit: true, title: 54 }, id);
   }
 
-  // So are the title bar's, in the smallest window, whose strip of
-  // sub-tabs is narrower than one of them, and scrolls.
+  // So are the "tabs" view's, in the smallest window. Its sub-tabs have a
+  // row of their own, below the title bar, with room for them, so a title
+  // keeps at least what a full strip leaves it, and may show in full, as
+  // wide as the fonts draw it.
   const small = unreadWorld({ screenWidth: 1512 });
   small.items.w1.unread = { count: 1500 };
   small.items.w1.attention = 'Notification: New message';
   const two = await openBench({ world: small, viewport: { width: 640, height: 480 } });
   t.after(two.close);
-  await two.page.waitForSelector('.title-pane ' + sub('w1') + ' .subtab-unread');
-  await two.page.hover('.title-pane ' + sub('w1') + ' .mono-tile');
+  await two.page.waitForSelector('.pane[data-pane-id="compact"] ' + sub('w1') + ' .subtab-unread');
+  await two.page.hover('.pane[data-pane-id="compact"] ' + sub('w1') + ' .mono-tile');
   const r = await clearOfCross(two.page, 'w1');
-  assert.ok(r.clear && r.title === 54, JSON.stringify(r));
+  assert.ok(r.clear && r.pillHit && r.title >= 54, JSON.stringify(r));
 });

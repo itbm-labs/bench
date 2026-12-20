@@ -103,10 +103,11 @@ func TestTitleBarKeepsItsLaunchDensity(t *testing.T) {
 	}
 }
 
-// TestTabsViewPaneHasNoHeader checks that the "tabs" view's one pane, whose
-// sub-tabs are in the title bar, has no header and reaches up over the gap
-// above it, with its windows docked in the taller body.
-func TestTabsViewPaneHasNoHeader(t *testing.T) {
+// TestTabsViewPaneHasAHeader checks that the "tabs" view's one pane has a
+// header, as other panes have, so that its sub-tabs have a row of their own
+// below the tabs, rather than share the title bar with them; that it keeps
+// the gap above it; and that its windows dock in the body below the header.
+func TestTabsViewPaneHasAHeader(t *testing.T) {
 	h := newHarness(t, setup{screen: laptop})
 	mustOK(t, h.e.SwitchTab(2))
 	v := h.view()
@@ -115,24 +116,81 @@ func TestTabsViewPaneHasNoHeader(t *testing.T) {
 		t.Fatalf("display: compact %v, %d panes", d.Compact, len(d.Panes))
 	}
 	p := d.Panes[0]
-	frames := layout.Frames(d.Root, d.Area, v.Settings.Gap)
-	want := frames[0].Rect
-	want.H += want.Y - d.Area.Y
-	want.Y = d.Area.Y
-	if p.Header != 0 || p.Rect != want || p.Body != layout.Body(want, 0) {
-		t.Errorf("compact pane: header %v, rect %v, body %v; want 0, %v, %v", p.Header, p.Rect, p.Body, want, layout.Body(want, 0))
+	want := layout.Frames(d.Root, d.Area, v.Settings.Gap)[0].Rect
+	header := float64(layout.CompactHeaderHeight)
+	if p.Header != header || p.Rect != want || p.Body != layout.Body(want, header) {
+		t.Errorf("compact pane: header %v, rect %v, body %v; want %v, %v, %v", p.Header, p.Rect, p.Body, header, want, layout.Body(want, header))
 	}
-	if p.Body.Y != d.Area.Y+layout.PaneBorder {
-		t.Errorf("compact pane's body starts at %v, want just inside its border at the top of the area, %v", p.Body.Y, d.Area.Y+layout.PaneBorder)
+	if p.Rect.Y != d.Area.Y+v.Settings.Gap {
+		t.Errorf("compact pane starts at %v, want below the gap at the top of the area, %v", p.Rect.Y, d.Area.Y+v.Settings.Gap)
 	}
 	note := h.windowID(obsidianID, "Daily note")
 	if got := h.frame(note); got != h.bodyOf(layout.CompactPaneID) {
 		t.Errorf("Obsidian at %v, want the compact pane's body %v", got, h.bodyOf(layout.CompactPaneID))
 	}
-	// pane_headers has nothing to add: the pane has none already.
+	// With pane_headers auto, the pane keeps its header: it holds four
+	// windows, whose sub-tabs are needed.
 	h.saveSetting(func(s *SettingsView) { s.PaneHeaders = config.PaneHeadersAuto })
-	if got := h.paneView(layout.CompactPaneID); got.Header != 0 || got.Rect != want {
-		t.Errorf("compact pane with pane_headers auto: header %v, rect %v", got.Header, got.Rect)
+	if got := h.paneView(layout.CompactPaneID); got.Header != header || got.Rect != want {
+		t.Errorf("compact pane with pane_headers auto: header %v, rect %v; want %v, %v", got.Header, got.Rect, header, want)
+	}
+}
+
+// TestTabsViewPaneHeadersAuto checks that pane_headers = "auto" takes the
+// header of the "tabs" view's pane away, as any other pane's, when the
+// whole tab is one App window, and that one tab's choice doesn't pass to
+// another's "tabs" view, whose pane has the same ID.
+func TestTabsViewPaneHeadersAuto(t *testing.T) {
+	h := newHarness(t, setup{screen: laptop, config: `
+[settings]
+compact_below = 1800 # The laptop is compact, as in the example config.
+pane_headers = "auto"
+
+[[tab]]
+name = "Notes"
+layout = "single"
+small_screens = "tabs"
+  [[tab.pane]]
+  items = [{ app = "md.obsidian" }]
+
+[[tab]]
+name = "Code"
+layout = "side"
+small_screens = "tabs"
+  [[tab.pane]]
+  items = [{ app = "dev.zed.Zed" }]
+  [[tab.pane]]
+  items = [{ app = "com.microsoft.VSCode" }]
+`})
+	note := h.windowID(obsidianID, "Daily note")
+	p := h.paneView(layout.CompactPaneID)
+	if !h.view().Display.Compact || p.Header != 0 || p.Body != layout.Body(p.Rect, 0) {
+		t.Fatalf("Notes, one App window: compact %v, header %v, body %v; want the tabs view with no header", h.view().Display.Compact, p.Header, p.Body)
+	}
+	if got, want := h.frame(note), h.bodyOf(layout.CompactPaneID); got != want {
+		t.Errorf("Obsidian at %v, want the body without a header, %v", got, want)
+	}
+
+	// Code's "tabs" view holds two windows, so its pane has its header at
+	// once, although Notes' pane, of the same ID, had none.
+	mustOK(t, h.e.SwitchTab(1))
+	h.drain()
+	if got := h.paneView(layout.CompactPaneID); got.Header != layout.CompactHeaderHeight {
+		t.Errorf("Code, two windows: header %v, want %v", got.Header, layout.CompactHeaderHeight)
+	}
+	zed := h.windowID(zedID, "bench — switch.go")
+	if got := h.paneView(layout.CompactPaneID).Active; got != h.itemOf(zed) {
+		t.Fatalf("Code's pane shows %s, want Zed's item", got)
+	}
+	if got, want := h.frame(zed), h.bodyOf(layout.CompactPaneID); got != want {
+		t.Errorf("Zed at %v, want the body below the header, %v", got, want)
+	}
+
+	// Back on Notes, its pane goes without its header again at once.
+	mustOK(t, h.e.SwitchTab(0))
+	h.drain()
+	if got := h.paneView(layout.CompactPaneID); got.Header != 0 {
+		t.Errorf("Notes again: header %v, want none", got.Header)
 	}
 }
 
@@ -313,4 +371,58 @@ func obsidianWindow(p *platform.Fake) platform.WindowID {
 	app, _ := p.App(obsidianID)
 	ws, _ := p.Windows(app)
 	return ws[0].ID
+}
+
+// TestTabsViewHeadersInTwoWindows checks that the "tabs" views that two of
+// Bench's windows show at once, whose panes have the same ID, keep their own
+// headers under pane_headers = "auto" (decision 79): Notes, one App window
+// in the main window, has none, while Code, two windows on the monitor, has
+// its header; and each stays so once the waits are over.
+func TestTabsViewHeadersInTwoWindows(t *testing.T) {
+	h := displaysHarness(t, setup{config: `
+[settings]
+compact_below = 3000 # Both windows are compact.
+pane_headers = "auto"
+
+[[tab]]
+name = "Notes"
+layout = "single"
+small_screens = "tabs"
+  [[tab.pane]]
+  items = [{ app = "md.obsidian" }]
+
+[[tab]]
+name = "Code"
+screen = "DELL U2723QE"
+layout = "side"
+small_screens = "tabs"
+  [[tab.pane]]
+  items = [{ app = "dev.zed.Zed" }]
+  [[tab.pane]]
+  items = [{ app = "com.microsoft.VSCode" }]
+`})
+	check := func(when string) {
+		t.Helper()
+		v := h.view()
+		if len(v.Windows) != 1 {
+			t.Fatalf("%s: the View's windows: %+v, want the monitor's", when, v.Windows)
+		}
+		if v.Tabs[v.Current].Name != "Notes" || v.Tabs[v.Windows[0].Current].Name != "Code" {
+			t.Fatalf("%s: the main window shows %s, the monitor's %s; want Notes and Code", when, v.Tabs[v.Current].Name, v.Tabs[v.Windows[0].Current].Name)
+		}
+		notes := h.paneView(layout.CompactPaneID)
+		if !v.Display.Compact || notes.Header != 0 {
+			t.Errorf("%s: Notes, one App window: compact %v, header %v; want the tabs view with no header", when, v.Display.Compact, notes.Header)
+		}
+		mon := v.Windows[0].Display
+		if !mon.Compact || len(mon.Panes) != 1 || mon.Panes[0].ID != layout.CompactPaneID {
+			t.Fatalf("%s: the monitor's window: compact %v, panes %+v; want the tabs view", when, mon.Compact, mon.Panes)
+		}
+		if got := mon.Panes[0].Header; got != layout.CompactHeaderHeight {
+			t.Errorf("%s: Code, two windows: header %v, want %v", when, got, layout.CompactHeaderHeight)
+		}
+	}
+	check("at first")
+	h.advance(5 * time.Second)
+	check("later")
 }

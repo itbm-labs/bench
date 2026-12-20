@@ -623,11 +623,10 @@ export function runToastAction(index = 0) {
 // tabs or across the title bar. In the app, docked windows and web views
 // cover the pane bodies, so a toast sits over the status bar (see
 // styles.css); while the status bar is hidden, it sits in the title bar,
-// in the middle of its empty space between the + after the tabs, or the
-// "tabs" view's sub-tabs and their controls, and the controls at its
-// right. If that's too narrow, it goes over the tabs, and failing that,
-// across the title bar, but never over the traffic lights, whose clicks
-// macOS takes. The browser preview does the same.
+// in the middle of its empty space between the + after the tabs and the
+// controls at its right. If that's too narrow, it goes over the tabs, and
+// failing that, across the title bar, but never over the traffic lights,
+// whose clicks macOS takes. The browser preview does the same.
 export function placeToast() {
   const el = document.getElementById('toast');
   const bar = document.getElementById('statusbar');
@@ -651,8 +650,7 @@ export function placeToast() {
   // drawn at its start in the browser preview.
   const start = Math.max(r.left + parseFloat(getComputedStyle(title).paddingLeft), edge('.traffic', 'right', r.left) + 8);
   const end = edge('.titlebar-end', 'left', r.right) - 8;
-  const after = title.querySelector('.title-pane') ? '.title-pane' : '.new-tab';
-  const spaces = [[edge(after, 'right', r.left) + 8, end], [start, end], [start, r.right - 12]];
+  const spaces = [[edge('.new-tab', 'right', r.left) + 8, end], [start, end], [start, r.right - 12]];
   const i = spaces.findIndex(([a, b]) => b - a >= TITLE_TOAST_ROOM);
   const [left, right] = spaces[i < 0 ? 2 : i];
   el.style.left = (left + right) / 2 - o.x + 'px';

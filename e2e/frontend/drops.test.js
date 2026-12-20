@@ -150,7 +150,7 @@ test('the panes, the terminals, and the tabs\' + say what a drop on them is for'
   assert.equal((await dropped(fake, 5)).kind, 'window');
 });
 
-test('an empty pane, and the "tabs" view\'s pane in the title bar, take folders and apps', async (t) => {
+test('an empty pane, and the header of the "tabs" view\'s pane, take folders and apps', async (t) => {
   const world = defaultWorld();
   world.tabs[1].root.children[1] = { type: 'pane', id: 'p4', items: [], active: '' };
   const { page, close } = await openBench({ world });
@@ -161,8 +161,8 @@ test('an empty pane, and the "tabs" view\'s pane in the title bar, take folders 
 
   const tabs = await openBench({ world: defaultWorld({ screenWidth: 1512, current: 0 }), viewport: { width: 1280, height: 800 } });
   t.after(tabs.close);
-  await tabs.page.waitForSelector('.title-pane');
-  assert.deepEqual(await tabs.page.$eval('.title-pane', (el) => [el.dataset.fileDropTarget, el.dataset.dropPane]), ['pane', 'compact']);
+  await tabs.page.waitForSelector('.pane[data-pane-id="compact"] .pane-header');
+  assert.deepEqual(await tabs.page.$eval('.pane[data-pane-id="compact"] .pane-header', (el) => [el.dataset.fileDropTarget, el.dataset.dropPane]), ['pane', 'compact']);
 });
 
 test('a pane whose window keeps moving takes folders and apps, as its header does, and docks nothing', async (t) => {

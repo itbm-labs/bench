@@ -344,27 +344,6 @@ func TestDividerSizesAreCopies(t *testing.T) {
 	}
 }
 
-func TestReachTop(t *testing.T) {
-	area := Rect{0, 33, 1512, 949}
-	tests := []struct {
-		frame, want Rect
-	}{
-		// The one pane of a 4-point gap reaches up over the gap above it,
-		// keeping its sides and bottom.
-		{Frame(unitRect, area, 4), Rect{4, 33, 1504, 945}},
-		{Rect{8, 41, 100, 50}, Rect{8, 33, 100, 58}},
-		// A frame already at the top stays as it is.
-		{Rect{0, 33, 100, 50}, Rect{0, 33, 100, 50}},
-		// One with no height left keeps none.
-		{Rect{0, 10, 100, 5}, Rect{0, 33, 100, 0}},
-	}
-	for _, tt := range tests {
-		if got := ReachTop(tt.frame, area); got != tt.want {
-			t.Errorf("ReachTop(%v, %v) = %v, want %v", tt.frame, area, got, tt.want)
-		}
-	}
-}
-
 func TestBody(t *testing.T) {
 	tests := []struct {
 		frame  Rect

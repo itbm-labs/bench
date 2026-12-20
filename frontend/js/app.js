@@ -443,11 +443,10 @@ function onBlur(e) {
 }
 
 // onContextMenu opens a right-clicked tab's menu, or sub-tab's menu, at the
-// pointer. A right-click on the empty part of a pane's header, or of the
-// "tabs" view's pane's part of the title bar, opens the menu of the window
-// the pane shows. The window is shown, and its pane focused, when the menu
-// closes without running an entry: showing it first would activate an App
-// item's app, which would then get the menu's keys. A right-click on an
+// pointer. A right-click on the empty part of a pane's header opens the
+// menu of the window the pane shows. The window is shown, and its pane
+// focused, when the menu closes without running an entry: showing it first
+// would activate an App item's app, which would then get the menu's keys. A right-click on an
 // empty pane, header or body, opens the pane's menu, and one in a terminal
 // opens the terminal's, as the pane's header does: its pane is focused when
 // the menu closes. In the overview of every tab, a Control-click works as
@@ -477,7 +476,7 @@ function onContextMenu(e) {
   }
   const sub = e.target.closest('.subtab');
   const control = e.target.closest('button, input, a');
-  const header = sub || control ? null : e.target.closest('.pane-header, .title-pane');
+  const header = sub || control ? null : e.target.closest('.pane-header');
   const more = header && header.querySelector('[data-action="menu"]');
   if (more) {
     e.preventDefault();
@@ -487,7 +486,7 @@ function onContextMenu(e) {
     return;
   }
   // An empty pane has no ⋯ button: its header and body open its own menu.
-  const paneEl = sub || control ? null : e.target.closest('.pane[data-pane-id], .title-pane[data-pane-id]');
+  const paneEl = sub || control ? null : e.target.closest('.pane[data-pane-id]');
   if (paneEl && isEmptyPane(paneEl.dataset.paneId)) {
     e.preventDefault();
     hidePreview();

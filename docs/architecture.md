@@ -1535,8 +1535,8 @@ Decisions 11 to 14 and 19 come from running Bench on a real Mac, in the
       `data-more` (below), the slot goes, and the × is over the end of the
       title. The slot doesn't change the sub-tabs' least widths, but it
       does change the strip's flex basis: beside a sibling that shrinks
-      with it, such as the host in the `tabs` view's title bar, the strip
-      is a few points narrower without the slot. So, measured as it is, a
+      with it, such as a page's host in a pane's header, the strip is a
+      few points narrower without the slot. So, measured as it is, a
       strip could be full or not at the same width, depending on what it
       was before, and a resize, which doesn't redraw the title bar, would
       keep the old answer. `syncStrips` measures a full strip again with
@@ -1640,14 +1640,19 @@ Decisions 11 to 14 and 19 come from running Bench on a real Mac, in the
       says so in the app, for a density that would change it (`densityHelp`
       compares it with `titleBar`). The browser preview has no native title
       bar, so its `titleBar` follows the density.
-    - **The `tabs` view's pane has no header.** Its sub-tabs, **+**, and
-      the other header controls are drawn in the title bar after the tabs'
-      **+** (`titlePane` in `render.js`), with the same markup, so clicks,
-      drags (the drag source is any `.subtab`), right-clicks, markers, and
-      the scrolling strip (`strips.js` takes `#titlebar .subtabs`) work as
-      in a header. Its frame reaches up to the top of the pane area
-      (`layout.ReachTop`, which `bench layout` uses too), over the gap, and
-      its header is 0.
+    - **The `tabs` view's pane has a header, as any pane has.** It once had
+      none: its sub-tabs, **+**, and other header controls were drawn in
+      the title bar after the tabs' **+**, and its frame reached up over
+      the gap, to give its windows a header's height more. But the `tabs`
+      view is for small screens, where the title bar is narrowest, so the
+      tabs and the sub-tabs shared one row, each strip cut short, until
+      neither could be read. A header's height is worth a row that each
+      strip has to itself. So Go gives the pane the density's header and
+      the usual frame (`displayWithLocked`), `bench layout` reports the
+      same frame, and `renderPane` draws its header as any other, its
+      strip named "Windows in this tab", as it holds the whole tab. The
+      title bar has only the tabs, and the current tab shows its unread
+      pill again, which had no room beside the sub-tabs.
     - **`pane_headers = "auto"`** drops the header of a pane that holds one
       App item with a window, while Bench is trusted, that has nothing to
       report (`soleAppLocked` and `nothingToReportLocked`); the app's own
@@ -1665,6 +1670,13 @@ Decisions 11 to 14 and 19 come from running Bench on a real Mac, in the
       each pass and again after applying it, since statuses change only as
       windows are docked; a change after the first pass runs the second,
       and one after the second sets the timer to arrange again at once.
+      The `tabs` view's pane follows the same rule, so a tab of one App
+      window has no header there either. Every tab's `tabs` view has a
+      pane of the same ID (`layout.CompactPaneID`), and Bench's windows
+      can show more than one such view at once (decision 79), so
+      `updateHeadersLocked` keeps each `paneHeader` by tab and pane ID
+      (`headerKey`). A pane of that ID drawn in another tab decides
+      afresh, rather than take on the other tab's choice and its timers.
       The jump palette's **Add to Pane…** and its **This window** group
       (decision 49), which ends with **Window Options…**, stand in for the
       missing buttons. The last opens the ⋯ menu in the palette's place
@@ -1887,9 +1899,9 @@ Decisions 11 to 14 and 19 come from running Bench on a real Mac, in the
 38. **A strip of sub-tabs takes a drop between sub-tabs, a pane's body
     splits, and a tab moves with its `config.toml` entry.** Where a dragged
     sub-tab lands follows one rule. Over a strip of sub-tabs, which is a
-    pane's header, buttons and all, or in the `tabs` view the title bar's
-    part with the pane's sub-tabs (`.title-pane`), it goes between two
-    sub-tabs, where a caret shows, and never splits: dropping near a pane's
+    pane's header, buttons and all, the `tabs` view's pane's too, it goes
+    between two sub-tabs, where a caret shows, and never splits: dropping
+    near a pane's
     top edge used to split it, when what was meant was the strip. Over the
     pane's body, the outer quarter on a side splits the pane there, and the
     middle joins it, measured on the body alone, and the indicator covers
@@ -1900,8 +1912,7 @@ Decisions 11 to 14 and 19 come from running Bench on a real Mac, in the
     (`EdgeShare`), or the middle, ties going left, right, top, then bottom
     in both. Go finds no drop targets itself yet; when it does, as for a
     drag that starts on a docked window's title bar, it is to use
-    `DropAt`, with the title bar's strip in the `tabs` view as a place to
-    insert too. The place among a strip's sub-tabs depends on how wide the
+    `DropAt`. The place among a strip's sub-tabs depends on how wide the
     frontend draws them, so it stays the frontend's.
     A drop on a strip calls `MoveItemAt` with the place among the strip's
     sub-tabs as drawn, before the one there or after the last. Hidden
@@ -1977,8 +1988,8 @@ Decisions 11 to 14 and 19 come from running Bench on a real Mac, in the
     The title bar's own space moves the window, and Wails zooms the window
     on a double-click there, on whatever its computed `--wails-draggable`
     is `drag`. Tabs are buttons, which are `no-drag`, but the tab being
-    renamed isn't one, so `.tab` and `.subtab` in the title bar are
-    `no-drag` themselves, and the double-click handler stops the event
+    renamed isn't one, so `.tab` in the title bar is `no-drag` itself,
+    and the double-click handler stops the event
     too. Switching focuses the tab's window or page, which takes the
     keyboard from Bench, and Go handles each call on its own goroutine,
     so a click's `SwitchTab` could focus the window after the field has
@@ -3612,14 +3623,10 @@ Decisions 11 to 14 and 19 come from running Bench on a real Mac, in the
       capture marks, the bell, and the pill, which is 7 pt wider for each
       character (`data-chars`), or the dot (`:has` rules in
       `styles.css`). Its title keeps the 54 pt that it has without marks,
-      of which the × and its fade cover the end, as on any sub-tab. In
-      the smallest window, the title bar's strip of sub-tabs can be
-      narrower than one of them, and scrolls. In the "tabs" view, the current
-      tab has no pill: its sub-tabs, with theirs, are right beside it in
-      the title bar, where its strip has no room to spare, and in a window
-      as narrow as 640 pt the pill would push its × out of the strip. Its
-      tooltip and the hidden text still have the total. Its colours are
-      tokens
+      of which the × and its fade cover the end, as on any sub-tab. The
+      current tab has its pill too, in the "tabs" view as elsewhere: its
+      sub-tabs are in the pane's header below the title bar (decision 33),
+      so the pill has room. Its colours are tokens
       (`--unread-bg`, `--unread-text`, and `--unread-dot`) in `styles.css`
       and `light.css`, with Increase contrast versions, grey so that the
       blue bell and the amber ⚠ stand out, and the appearance tests check
@@ -3944,7 +3951,8 @@ Decisions 11 to 14 and 19 come from running Bench on a real Mac, in the
       strip to keep it in view, which marks the strip browsed (decision 32).
       Return and Space are the button's own click: they show the tab or
       sub-tab, as before. Down Arrow on a tab goes to the stop of the
-      focused pane's strip (the `tabs` view's, in the title bar), noting the
+      focused pane's strip (the `tabs` view's pane's, in its header),
+      noting the
       tab's name (`downFrom`), and Up Arrow on a sub-tab goes back to that
       tab while it's there, or else to the tabs' stop: the tabs' stop is the
       current tab again once the focus has left them. Delete and Backspace
@@ -4195,8 +4203,8 @@ Decisions 11 to 14 and 19 come from running Bench on a real Mac, in the
       `section` is the one shown. The list down the side is a vertical
       `tablist` with `data-activate="auto"`, so that `roving.js` shows
       each section as the focus moves to it, with the Up and Down arrows,
-      Home, and End. The keys of the title bar's strips (Left and Right,
-      the menu keys, and Delete) stay with `.tabs` and `.subtabs`. The
+      Home, and End. The keys of the strips of tabs and sub-tabs (Left and
+      Right, the menu keys, and Delete) stay with `.tabs` and `.subtabs`. The
       section is a `tabpanel`, labelled by its tab. Settings is 760 points
       tall, or as tall as the overlay has room for (`min(760px, 100%)`),
       for every section, so that it doesn't change size, and move its
@@ -5208,7 +5216,7 @@ Decisions 11 to 14 and 19 come from running Bench on a real Mac, in the
       | Element | `data-file-drop-target` | Drop |
       | --- | --- | --- |
       | A terminal (`.term-host`, and a terminal's pane body) | `terminal`, with `data-drop-item` | Types the paths into the terminal. |
-      | A pane's header, an empty pane's body, a pane whose item isn't ready, and the `tabs` view's pane in the title bar | `pane`, with `data-drop-pane` | Adds the folders and apps to the pane. |
+      | A pane's header, an empty pane's body, and a pane whose item isn't ready | `pane`, with `data-drop-pane` | Adds the folders and apps to the pane. |
       | The tabs' **+** (`.new-tab`) | `new-tab` | Makes a new tab of the folders and apps. |
       | The body of Bench's window, anywhere else | `window` | Says where to drop. |
       | The body of a popped-out terminal's window or the drop-down's | `terminal`, with `data-drop-item` | Types the paths into its terminal, wherever they're dropped. |

@@ -82,14 +82,13 @@ export function startTabRename(index) {
   takeKeyboard(ui.rename);
 }
 
-// stripOf returns pane paneId as drawn, if its sub-tabs are: in its header,
-// or in the "tabs" view, in the title bar. A pane whose header is 0 has
-// none.
+// stripOf returns pane paneId as drawn, if its sub-tabs are, in its header.
+// A pane whose header is 0 has none.
 function stripOf(view, paneId) {
   const d = (view && view.display) || {};
   const p = (d.panes || []).find((x) => x.id === paneId);
   if (!p) return null;
-  return (p.id === 'compact' ? Boolean(d.compact) : Number(p.header) > 0) ? p : null;
+  return Number(p.header) > 0 ? p : null;
 }
 
 // canRenameItem reports whether the sub-tab of itemId in pane paneId can be

@@ -5,9 +5,8 @@
 
 import { hidePreview } from './preview.js';
 
-// STRIPS are the title bar's tabs and the panes' sub-tabs, including the
-// "tabs" view's pane's, which are in the title bar.
-const STRIPS = '#titlebar .tabs, #titlebar .subtabs, #panes .subtabs';
+// STRIPS are the title bar's tabs and the panes' sub-tabs.
+const STRIPS = '#titlebar .tabs, #panes .subtabs';
 
 // LINE is how far, in points, a strip scrolls for each line of a wheel
 // that counts in lines rather than points.
@@ -78,10 +77,10 @@ function reveal(strip, el) {
 // which gives the shown sub-tab back its slot for its × (styles.css), as a
 // fresh redraw measures it. data-more comes back, with the strip's scroll
 // position, only if the strip still doesn't fit. Without the slot, a strip
-// beside a sibling that shrinks with it, as the "tabs" view's host does,
-// is a few points narrower, so measured as it is, it could stay full at a
-// width where a redraw fits it. Scrolling doesn't change whether a strip
-// fits, so only syncStrips asks.
+// beside a sibling that shrinks with it, as a page's host in a pane's
+// header does, is a few points narrower, so measured as it is, it could
+// stay full at a width where a redraw fits it. Scrolling doesn't change
+// whether a strip fits, so only syncStrips asks.
 function settleFull(strip) {
   const more = strip.dataset.more;
   if (!more) return;

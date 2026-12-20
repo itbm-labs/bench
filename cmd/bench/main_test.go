@@ -220,10 +220,11 @@ func TestLayout(t *testing.T) {
 			config: earlier,
 			class:  layout.Compact,
 			frames: map[string][]layout.Rect{
-				// The "tabs" view's pane reaches up over the gap above it.
-				"Comms":    {{X: 4, Y: 33, W: 1504, H: 945}},
+				// The "tabs" view's pane has the gap above it, as other
+				// panes have, for its header.
+				"Comms":    {{X: 4, Y: 37, W: 1504, H: 941}},
 				"Code":     {{X: 4, Y: 37, W: 1504, H: 610}, {X: 4, Y: 651, W: 1504, H: 327}},
-				"Research": {{X: 4, Y: 33, W: 1504, H: 945}},
+				"Research": {{X: 4, Y: 37, W: 1504, H: 941}},
 			},
 			panes: map[string][][]string{
 				"Comms":    {{"w1", "w2"}},

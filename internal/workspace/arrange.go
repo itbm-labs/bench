@@ -201,18 +201,16 @@ func (e *Engine) displayOfLocked(w *benchWin, gap float64, density string) displ
 	if d.compact {
 		d.focus = layout.CompactPaneID
 	}
-	// The "tabs" view's pane has its sub-tabs in the title bar, so it has
-	// no header, nor the gap above it. Other panes have a header as tall as
-	// the density says, unless the app's own title bar stands in for it
-	// (see headers.go), but never a zoomed pane, whose header says so.
+	// Each pane has a header as tall as the density says, the "tabs"
+	// view's one pane too, so that its sub-tabs have a row of their own
+	// below the tabs. A pane has none where the app's own title bar stands
+	// in for it (see headers.go), but a zoomed pane always has one, which
+	// says so.
 	header := headerHeight(density)
 	for _, pr := range layout.Frames(d.root, d.area, d.gap) {
 		n, _, _ := layout.Find(d.root, pr.ID)
 		g := paneGeom{node: n, frame: pr.Rect, header: header}
-		switch {
-		case d.compact:
-			g.frame, g.header = layout.ReachTop(g.frame, d.area), 0
-		case !d.zoomed && e.headerHiddenLocked(n):
+		if !d.zoomed && e.headerHiddenLocked(d.tab, n) {
 			g.header = 0
 		}
 		g.body = layout.Body(g.frame, g.header)

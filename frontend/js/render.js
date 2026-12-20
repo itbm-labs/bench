@@ -776,18 +776,16 @@ function tabKeysShown(view) {
 // has its whole name and its shortcut, and the layout control's says why
 // the layout is in use. A slim title bar (syncSlim) shows the layout
 // button and the icon of Jump to… instead, so both are drawn. A tab's
-// shortcut is at its right end. In the "tabs" view, the one pane's sub-tabs
-// and controls come after the tabs' + (titlePane), in place of the pane's
-// header. A tab's unread total is in a grey pill right after its name, on
+// shortcut is at its right end. The title bar has only the tabs: the
+// sub-tabs are in the panes' headers below it, the "tabs" view's one pane
+// too, so that neither has to share a row with the other in a narrow
+// window. A tab's unread total is in a grey pill right after its name, on
 // the current tab too, as the counts are the apps' own and looking at a tab
-// doesn't change them; but not on the current tab in the "tabs" view, whose
-// sub-tabs show the counts right beside it, in a title bar where its strip
-// has no room for more: the pill would push its × out of view. Its tooltip
-// and the name a screen reader reads still have the total. A tab whose
-// terminals have agents that work, have finished, or stopped with an error
-// has one mark for them (tabAgentMark), and the agents that need you count
-// in its bell (TabView's attention, which Go counts). A tab's × closes
-// it (closeCross), in its shortcut's place, or in an empty slot of its own
+// doesn't change them. Its tooltip and the name a screen reader reads have
+// the total too. A tab whose terminals have agents that work, have
+// finished, or stopped with an error has one mark for them (tabAgentMark),
+// and the agents that need you count in its bell (TabView's attention,
+// which Go counts). A tab's × closes it (closeCross), in its shortcut's place, or in an empty slot of its own
 // on a tab that doesn't show one, so that it never covers the tab's name.
 // The tab that a switch is on its way to shows as current at once, before
 // the View that has it current (shownCurrent, decision 67). A tab with a
@@ -802,7 +800,6 @@ function tabKeysShown(view) {
 function renderTitlebar(view) {
   const jump = keysOf(view).jump;
   const keys = tabKeysShown(view);
-  const paneInTitle = Boolean(titlePaneOf(view));
   const traffic = isDemo() && !WINDOW ? '<div class="traffic" aria-hidden="true"><span></span><span></span><span></span></div>' : '';
   const close = closeTabTip(view);
   const current = shownCurrent(view);
@@ -817,7 +814,7 @@ function renderTitlebar(view) {
       + (tabCaptureText(t) ? '\n' + tabCaptureText(t) : '') + (tabAgentText(t) ? '\n' + tabAgentText(t) : '')
       + (t.attention ? '\n' + needsYouText(t.attention) : '')) + '">'
     + '<span class="tab-name">' + esc(t.name) + '</span>'
-    + (unreadText(t.unread) ? (paneInTitle && i === view.current ? '' : unreadMark('tab-unread', t.unread))
+    + (unreadText(t.unread) ? unreadMark('tab-unread', t.unread)
       + '<span class="visually-hidden">, ' + esc(unreadText(t.unread).toLowerCase()) + '</span>' : '')
     + tabCaptureMark(t)
     + (tabAgentText(t) ? tabAgentMark(t) + '<span class="visually-hidden">, ' + esc(tabAgentText(t)) + '</span>' : '')
@@ -837,7 +834,6 @@ function renderTitlebar(view) {
     + '<div class="tabs" role="tablist" aria-label="Workspace tabs" data-scroll="tabs">' + tabs + '</div>'
     + '<button type="button" class="icon-btn new-tab" data-action="new-tab" data-key="new-tab" data-drop-new' + dropAttrs('new-tab')
     + ' aria-label="New tab" title="New tab">' + ICONS.plus + '</button>'
-    + titlePane(view)
     + '<div class="titlebar-end">'
     + '<div class="seg layout-seg" role="radiogroup" aria-label="Layout" data-activate="manual" title="' + reason + '">' + modes + '</div>'
     + '<button type="button" class="layout-btn" data-action="layout-menu" data-key="layout-menu" aria-haspopup="menu" aria-expanded="false"'
@@ -847,28 +843,6 @@ function renderTitlebar(view) {
     + ICONS.search + '<span>Jump to…</span>' + (jump ? '<kbd>' + esc(jump) + '</kbd>' : '') + '</button>'
     + '<button type="button" class="icon-btn bordered" data-action="open-settings" data-key="open-settings" aria-label="Settings" title="Settings">' + ICONS.gear + '</button>'
     + '</div>';
-}
-
-// titlePane draws the "tabs" view's pane's sub-tabs, its +, and the rest of
-// its header's controls, for the title bar: the pane has no header of its
-// own (its header is 0), which leaves its windows the room. The sub-tabs
-// scroll on their own, as the tabs do, and are dragged, right-clicked, and
-// marked as in a header.
-function titlePane(view) {
-  const p = titlePaneOf(view);
-  if (!p) return '';
-  const active = activeOf(p);
-  return '<div class="title-pane" data-pane-id="' + esc(p.id) + '"' + dropAttrs('pane', p.id) + '>'
-    + subtabStrip(view, p, active, 'Windows in this tab')
-    + paneControls(view, p, active)
-    + '</div>';
-}
-
-// titlePaneOf returns the "tabs" view's one pane, whose sub-tabs are in the
-// title bar, or null in any other view.
-function titlePaneOf(view) {
-  const d = view.display || {};
-  return (d.compact && (d.panes || []).find((x) => x.id === 'compact')) || null;
 }
 
 // titleNotes draws the status bar's notes in the title bar while the status
@@ -912,11 +886,12 @@ function boxStyle(r, area) {
 }
 
 // renderPane draws a pane: its header, as tall as Go says (--pane-header),
-// with its sub-tabs and controls, then its body. A pane whose header is 0
-// has none: the "tabs" view's pane, whose header is in the title bar
-// (titlePane), and a pane whose one App window's own title bar stands in
-// for it (pane_headers). Its body starts just inside its border, as Go's
-// does. In a tab with a colour, its header has a band of it along its top.
+// with its sub-tabs and controls, then its body. The "tabs" view's one pane
+// has a header too, whose strip is named for the whole tab, as its sub-tabs
+// are every window in the tab. A pane whose header is 0 has none: one whose
+// one App window's own title bar stands in for it (pane_headers). Its body
+// starts just inside its border, as Go's does. In a tab with a colour, its
+// header has a band of it along its top.
 function renderPane(view, p, area) {
   const d = view.display;
   const active = activeOf(p);
@@ -925,9 +900,10 @@ function renderPane(view, p, area) {
   let headerHTML = '';
   let flag = '';
   if (header > 0) {
-    headerHTML = '<div class="pane-header"' + dropAttrs('pane', p.id) + '>' + subtabStrip(view, p, active, 'Windows in this pane') + paneControls(view, p, active) + '</div>';
+    const label = p.id === 'compact' && d.compact ? 'Windows in this tab' : 'Windows in this pane';
+    headerHTML = '<div class="pane-header"' + dropAttrs('pane', p.id) + '>' + subtabStrip(view, p, active, label) + paneControls(view, p, active) + '</div>';
   } else {
-    flag = ' data-header="' + (p.id === 'compact' ? 'title-bar' : 'none') + '"';
+    flag = ' data-header="none"';
   }
   const focused = p.id === d.focus;
   return '<section class="pane" data-pane-id="' + esc(p.id) + '" data-focused="' + focused + '"' + flag + colourAttr(currentTab(view))
@@ -1155,11 +1131,9 @@ function hostChip(item) {
 
 // panelOf returns the attributes that make a pane's body the tab panel of
 // its strip of sub-tabs, labelled by the sub-tab it shows, or '' for a pane
-// with no strip drawn: one whose header is 0, apart from the "tabs" view's
-// pane, whose strip is in the title bar (titlePane), and an empty one.
+// with no strip drawn: one whose header is 0, and an empty one.
 function panelOf(view, p, active) {
-  const d = view.display || {};
-  const strip = p.id === 'compact' ? Boolean(d.compact) : Number(p.header) > 0;
+  const strip = Number(p.header) > 0;
   if (!strip || !active || !itemOf(view, active) || !(p.items || []).includes(active)) return '';
   return ' id="' + esc(bodyID(p.id)) + '" role="tabpanel" aria-labelledby="' + esc(subtabID(p.id, active)) + '"';
 }

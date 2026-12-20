@@ -116,7 +116,7 @@ test('the zoom_pane shortcut zooms the focused pane, and shows every pane again,
 test('the "tabs" view has no Zoom Pane, and no splits with an empty pane', async (t) => {
   const { page, close } = await openBench({ world: defaultWorld({ current: 0, mode: 'compact' }) });
   t.after(close);
-  await page.click('.title-pane [data-action="menu"]');
+  await page.click('.pane[data-pane-id="compact"] .pane-header [data-action="menu"]');
   await page.waitForSelector('#window-menu');
   const entries = await menuEntries(page);
   assert.equal(entries.some((e) => /zoom (this )?pane|all panes/i.test(e.label)), false);

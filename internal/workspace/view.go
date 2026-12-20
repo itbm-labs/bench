@@ -380,8 +380,7 @@ type PaneView struct {
 	// Header is the height of the pane's header, in points, which Body is
 	// below (with its 1 pt divider): layout.HeaderHeight, or
 	// layout.CompactHeaderHeight in the compact density. It's 0 for a pane
-	// with no header: the "tabs" view's pane, whose sub-tabs are in the
-	// title bar, and a pane whose one App window's own title bar stands in
+	// with no header: one whose one App window's own title bar stands in
 	// for it (pane_headers).
 	Header float64 `json:"header"`
 	// Items are the pane's sub-tabs, without hidden items (see ItemView).

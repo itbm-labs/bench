@@ -317,11 +317,11 @@ test('in Bench\'s smallest window, the current tab shows its colour, and Tab pro
   const { page, close } = await openBench({ world: coloured({ screenWidth: 1512, current: 0 }), viewport: { width: 640, height: 480 } });
   t.after(close);
   await settle(page);
-  const { tokens, tabs } = await look(page);
+  const { tokens, tabs, panes } = await look(page);
   assert.equal(tabs[0].underline, tokens.blue);
-  // The "tabs" view's one pane has its header in the title bar, under the
-  // tab's underline, so it has no band.
-  assert.equal(await page.locator('.pane[data-header="title-bar"]').count(), 1);
+  // The "tabs" view's one pane has a header below the title bar, as any
+  // pane has, with the band of the tab's colour along its top.
+  assert.deepEqual(panes.map((p) => p.band), [tokens.blue]);
 
   await openTabProperties(page, 0);
   await settle(page);

@@ -438,10 +438,10 @@ type Engine struct {
 	// at launch (WindowStart), or "" if Bench has no window of its own.
 	titleBar string
 	// headers holds whether each displayed pane goes without its header,
-	// under pane_headers = "auto", by pane ID, and headerTimer arranges the
-	// tab again at headerDue, when one is due to come or go (see
-	// headers.go).
-	headers     map[string]paneHeader
+	// under pane_headers = "auto", by tab and pane ID, and headerTimer
+	// arranges the tab again at headerDue, when one is due to come or go
+	// (see headers.go).
+	headers     map[headerKey]paneHeader
 	headerTimer clock.Timer
 	headerDue   time.Time
 	// zoom is the pane that fills its tab's pane area for now (ZoomPane),
@@ -835,7 +835,7 @@ func newEngine(opts Options) *Engine {
 		toolsTold:    map[string]bool{},
 		toolsOn:      map[string]*runningTool{},
 		putBack:      map[string]bool{},
-		headers:      map[string]paneHeader{},
+		headers:      map[headerKey]paneHeader{},
 		launching:    map[string]time.Time{},
 		openFail:     map[string]bool{},
 		notFound:     map[string]bool{},
