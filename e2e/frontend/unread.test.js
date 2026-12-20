@@ -285,8 +285,10 @@ test('in a full strip, a sub-tab with marks is wider by them, so that its × cov
     assert.deepEqual(await clearOfCross(page, id), { clear: true, pillHit: true, title: 54 }, id);
   }
 
-  // So are the "tabs" view's, in the smallest window, whose strip of
-  // sub-tabs scrolls.
+  // So are the "tabs" view's, in the smallest window. Its sub-tabs have a
+  // row of their own, below the title bar, with room for them, so a title
+  // keeps at least what a full strip leaves it, and may show in full, as
+  // wide as the fonts draw it.
   const small = unreadWorld({ screenWidth: 1512 });
   small.items.w1.unread = { count: 1500 };
   small.items.w1.attention = 'Notification: New message';
@@ -295,5 +297,5 @@ test('in a full strip, a sub-tab with marks is wider by them, so that its × cov
   await two.page.waitForSelector('.pane[data-pane-id="compact"] ' + sub('w1') + ' .subtab-unread');
   await two.page.hover('.pane[data-pane-id="compact"] ' + sub('w1') + ' .mono-tile');
   const r = await clearOfCross(two.page, 'w1');
-  assert.ok(r.clear && r.title === 54, JSON.stringify(r));
+  assert.ok(r.clear && r.pillHit && r.title >= 54, JSON.stringify(r));
 });
