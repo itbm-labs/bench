@@ -2,8 +2,8 @@ name: Release
 
 # Builds Bench.app as a universal binary (Apple silicon and Intel), packages
 # it as Bench.dmg and Bench.zip, and publishes them as a GitHub release when
-# you push a version tag, such as v0.2.0. The tag must match the version in
-# build/darwin/Info.plist.
+# you push a version tag, such as v0.2.0. The tag sets the version: no
+# commit needs to change it first.
 #
 # A push that changes the packaging, or a run started by hand, builds the
 # same files and keeps them as an artifact, without a release.
@@ -60,23 +60,25 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      # The Makefile reads the version from Info.plist, so the tag must
-      # agree with it. A pre-release tag, such as v0.2.0-beta.1, may add a
-      # suffix.
+      # The tag sets the version, such as 0.2.0 from v0.2.0. A pre-release
+      # tag, such as v0.2.0-beta.1, may add a suffix, which the version
+      # leaves out, as CFBundleShortVersionString takes only numbers. A run
+      # without a tag builds Info.plist's version, 0.0.0, which isn't a
+      # release.
       - name: Check the version
         id: version
         run: |
-          version="$(plutil -extract CFBundleShortVersionString raw build/darwin/Info.plist)"
-          echo "version=$version" >>"$GITHUB_OUTPUT"
           if [ "$PUBLISH" = true ]; then
-            case "$GITHUB_REF_NAME" in
-              "v$version" | "v$version"-*) ;;
-              *)
-                echo "::error::The tag $GITHUB_REF_NAME doesn't match the version in build/darwin/Info.plist ($version). Set CFBundleShortVersionString and CFBundleVersion to the tag's version, without the v, then tag that commit."
-                exit 1
-                ;;
-            esac
+            version="${GITHUB_REF_NAME#v}"
+            version="${version%%-*}"
+            if ! printf '%s\n' "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+'; then
+              echo "::error::The tag $GITHUB_REF_NAME isn't a version. Use v, then three numbers, such as v0.2.0, with a suffix for a pre-release, such as v0.2.0-beta.1."
+              exit 1
+            fi
+          else
+            version="$(plutil -extract CFBundleShortVersionString raw build/darwin/Info.plist)"
           fi
+          echo "version=$version" >>"$GITHUB_OUTPUT"
           echo "Building Bench $version. Publish: $PUBLISH. Developer ID: $SIGNED. Notarise: $NOTARISED. Updates: $UPDATES."
 
       # Bench.app looks for new versions in the latest release's
@@ -139,11 +141,12 @@ jobs:
         env:
           IDENTITY: ${{ steps.identity.outputs.identity }}
           SPARKLE_PUBLIC_KEY: ${{ steps.updates.outputs.public-key }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           if [ "$SIGNED" = true ]; then
-            make app SIGN_IDENTITY="$IDENTITY" SIGN_TIMESTAMP=--timestamp SPARKLE_PUBLIC_KEY="$SPARKLE_PUBLIC_KEY"
+            make app SIGN_IDENTITY="$IDENTITY" SIGN_TIMESTAMP=--timestamp SPARKLE_PUBLIC_KEY="$SPARKLE_PUBLIC_KEY" VERSION="$VERSION"
           else
-            make app SIGN_IDENTITY=- SPARKLE_PUBLIC_KEY="$SPARKLE_PUBLIC_KEY"
+            make app SIGN_IDENTITY=- SPARKLE_PUBLIC_KEY="$SPARKLE_PUBLIC_KEY" VERSION="$VERSION"
           fi
 
       - name: Notarise Bench.app
