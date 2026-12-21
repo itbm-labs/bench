@@ -495,3 +495,49 @@ func TestLoweringOneWindowKeepsAnothersSettings(t *testing.T) {
 		t.Error("the preview goes on after Settings closed")
 	}
 }
+
+// TestComingForwardKeepsTheMainWindowsApps checks that Bench doesn't hide
+// an app that's docked in the main window, for another window of the app's
+// that covers it, while the user is in a display's window.
+func TestComingForwardKeepsTheMainWindowsApps(t *testing.T) {
+	c := strings.Replace(displaysConfig(t), "new_windows = \"app-pane\"", "new_windows = \"float\"", 1)
+	h := displaysHarness(t, setup{config: c})
+	mustOK(t, h.e.SwitchTab(h.tabIndex("Code")))
+	h.settle()
+	mustOK(t, h.e.SwitchTab(h.tabIndex("Research")))
+	h.settle()
+	extra, err := h.p.OpenWindow(zedID, "scratch", platform.WithFrame(layout.Rect{X: 100, Y: 100, W: 400, H: 300}))
+	mustOK(t, err)
+	h.settle()
+	if _, free := h.e.unmanaged[extra.ID]; !free {
+		t.Fatal("Zed's new window should be in no tab")
+	}
+	h.comeForward()
+	if h.p.IsHidden(zedID) {
+		t.Error("Bench hid Zed, whose window is docked in the main window")
+	}
+}
+
+// TestWindowsComeBackFromAnotherDesktopOnADisplay checks that a window of a
+// tab that shows in a display's window docks again as the user comes back to
+// its desktop, while they're in the main window.
+func TestWindowsComeBackFromAnotherDesktopOnADisplay(t *testing.T) {
+	h := displaysHarness(t, setup{})
+	mustOK(t, h.e.SwitchTab(h.tabIndex("Code")))
+	h.settle()
+	brave := h.windowID(braveID, "Wails v3 docs")
+	id := h.itemOf(brave)
+	// macOS changes the desktop without an event for the window.
+	h.p.SetWindowErr(brave, "Window", platform.ErrOtherDesktop)
+	h.e.Rearrange()
+	h.settle()
+	if it := h.item(id); it.Status != StatusUnavailable {
+		t.Fatalf("Brave's window is %s, want it on another desktop", it.Status)
+	}
+	h.p.SetWindowErr(brave, "Window", nil)
+	h.p.EmitEvent(platform.Event{Kind: platform.DesktopChanged})
+	h.settle()
+	if it := h.item(id); it.Status != StatusReady {
+		t.Errorf("Brave's window is %s after it came back, want ready", it.Status)
+	}
+}

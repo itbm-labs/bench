@@ -121,7 +121,7 @@ test('long counts are cut short in the pill, and said whole', async (t) => {
   assert.ok(sizes.every((s) => s.h === 16 && s.w >= 16), JSON.stringify(sizes));
 });
 
-test('the pills are grey, apart from the blue bell and the amber ⚠, and readable in each appearance', async (t) => {
+test('the pills are grey, apart from the blue bell and the amber ⚠, and readable in each appearance', async () => {
   for (const colorScheme of ['dark', 'light']) {
     for (const contrast of ['no-preference', 'more']) {
       const world = unreadWorld();

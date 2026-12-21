@@ -45,7 +45,8 @@ type covering struct {
 // Bench comes forward, unless covering_windows is "leave": for each app
 // with a window that isn't in a tab over it, the app, or, if the app has
 // other windows to keep showing, those windows (see coveringLocked). It
-// leaves alone an app with windows docked in the current tab or popped out,
+// leaves alone an app with windows docked in the current tab, or in the
+// main window's while the user is in another display's window, or popped out,
 // and the browser that the add dialog waits for a web app from (see
 // makingBrowserLocked). Windows that a float rule matches, such as a
 // picture-in-picture window, don't count: they're meant to stay over
@@ -68,7 +69,11 @@ func (e *Engine) hideCoveringLocked() {
 	if browser := e.makingBrowserLocked(); browser != "" {
 		keep[strings.ToLower(browser)] = true
 	}
-	for _, id := range append(e.model.CurrentTab().ItemIDs(), e.model.Floating...) {
+	docked := append(e.model.CurrentTab().ItemIDs(), e.model.Floating...)
+	if t := e.tabInLocked(nil); t != nil {
+		docked = append(docked, t.ItemIDs()...)
+	}
+	for _, id := range docked {
 		if it := e.model.Items[id]; it != nil && it.Kind == KindApp && it.WindowID != 0 {
 			keep[strings.ToLower(it.BundleID)] = true
 		}

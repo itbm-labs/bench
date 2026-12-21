@@ -415,7 +415,7 @@ async function stillFaint(page, bg, what) {
   assert.ok(faint <= plain / 2, what + ': faint text is ' + faint.toFixed(2) + ':1, plain text ' + plain.toFixed(2) + ':1');
 }
 
-test('terminals keep text readable: faint text, grey text, and text in pale colours, at 4.5:1 in both sets of colours', async (t) => {
+test('terminals keep text readable: faint text, grey text, and text in pale colours, at 4.5:1 in both sets of colours', async () => {
   for (const [appearance, bg] of [['light', LIGHT_PANE], ['dark', DARK_PANE]]) {
     const { page, fake, close } = await openBench({ world: world(appearance) });
     await waitForTerminal(page);
@@ -432,7 +432,7 @@ test('terminals keep text readable: faint text, grey text, and text in pale colo
   }
 });
 
-test('with Increase contrast on, terminals keep text at 7:1, a focused pane has a thicker border, and both follow macOS', async (t) => {
+test('with Increase contrast on, terminals keep text at 7:1, a focused pane has a thicker border, and both follow macOS', async () => {
   for (const [appearance, bg] of [['light', LIGHT_PANE], ['dark', DARK_PANE]]) {
     const { page, fake, close } = await openBench({ world: world(appearance), contextOptions: { contrast: 'more' } });
     await waitForTerminal(page);
@@ -480,7 +480,7 @@ async function drawsTokens(page, bg, what) {
   assert.deepEqual(await now(), want, what);
 }
 
-test('a terminal that\'s open takes the new colours when Increase contrast goes on or off, in both sets of colours', async (t) => {
+test('a terminal that\'s open takes the new colours when Increase contrast goes on or off, in both sets of colours', async () => {
   for (const [appearance, bg] of [['light', LIGHT_PANE], ['dark', DARK_PANE]]) {
     for (const first of ['no-preference', 'more']) {
       const { page, fake, close } = await openBench({ world: world(appearance), contextOptions: { contrast: first } });

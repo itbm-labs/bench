@@ -101,9 +101,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The repository is private and macOS minutes cost more, so this job is
-  # lean: it waits for the Linux job, and doesn't repeat the formatting
-  # check, the race detector, the browser preview, or the browser tests.
+  # A macOS runner costs more than a Linux one, so this job is lean: it waits
+  # for the Linux job, and doesn't repeat the formatting check, the race
+  # detector, the browser preview, or the browser tests.
   macos:
     name: macOS
     needs: linux

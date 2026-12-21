@@ -256,12 +256,11 @@ func TestMoveToEdgeSplits(t *testing.T) {
 			if parent.Dir != tc.dir {
 				t.Errorf("split direction: got %s, want %s", parent.Dir, tc.dir)
 			}
-			other := parent.Children[1]
+			at := i - 1
 			if tc.before {
-				other = parent.Children[i+1]
-			} else {
-				other = parent.Children[i-1]
+				at = i + 1
 			}
+			other := parent.Children[at]
 			if other.ID != "p11" {
 				t.Errorf("neighbour: got %s, want p11", other.ID)
 			}

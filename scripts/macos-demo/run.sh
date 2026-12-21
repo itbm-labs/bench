@@ -255,7 +255,7 @@ palette_run() {
 # activate: click an empty part of Bench's title bar, as a person would
 # before dragging in a window that isn't active.
 activate() {
-	read -r ax ay aw ah <<<"$(frame bench)"
+	read -r ax ay aw _ <<<"$(frame bench)"
 	click $((ax + aw / 2)) $((ay + 12))
 	sleep 0.6
 }
@@ -517,7 +517,7 @@ sleep 1.5
 log "Check: a click on the Code tab: the current tab is now $(current_tab)"
 step "And back to Code" 3 "click-code"
 
-read -r px py pw ph pi <<<"$(pane_of dev.zed.Zed)"
+read -r px py pw ph _ <<<"$(pane_of dev.zed.Zed)"
 log "Zed's pane: $px $py $pw $ph"
 if [ -n "$px" ]; then
 	drag_subtab com.microsoft.VSCode $((px + pw - pw / 10)) $((py + ph / 2)) "drag-edge"

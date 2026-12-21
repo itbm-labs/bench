@@ -90,8 +90,10 @@ func (e *Engine) shownDensityInLocked(w *benchWin) string {
 }
 
 // shownTitleBarLocked returns the title bar's density as the View draws
-// it. In the app, it keeps the density it had at launch (titleBarLocked);
-// without a native title bar, it follows the density previewed too.
+// it. In the app, where the traffic lights sit in the window's native title
+// bar, made at launch (WindowStart), it keeps the density it had then until
+// Bench opens again; without one, as in the browser preview, it follows the
+// density in use, or previewed.
 func (e *Engine) shownTitleBarLocked() string {
 	if e.titleBar != "" {
 		return e.titleBar

@@ -942,7 +942,7 @@ func (e *Engine) scheduleScreenSettleLocked(screens bool) {
 				it.Status, it.StatusText = StatusReady, ""
 			}
 		}
-		if t := e.model.CurrentTab(); t != nil {
+		for _, t := range e.shownTabsLocked() {
 			e.recheckUnavailableLocked(t)
 		}
 		e.arrangeLocked(arrangeOpts{})
@@ -984,21 +984,27 @@ func (e *Engine) onDesktopChanged() {
 	})
 }
 
-// findAwayWindowsLocked looks again for the current tab's windows that were
-// on another desktop, and arranges the tab, without changing focus, if any
-// is back. It reports whether any is still away.
+// findAwayWindowsLocked looks again for the shown tabs' windows that were on
+// another desktop, and arranges the tabs, without changing focus, if any is
+// back. It reports whether any is still away.
 func (e *Engine) findAwayWindowsLocked() bool {
-	t := e.model.CurrentTab()
-	if t == nil || !e.trusted {
+	if !e.trusted {
 		return false
 	}
-	if e.recheckUnavailableLocked(t) {
+	tabs := e.shownTabsLocked()
+	back := false
+	for _, t := range tabs {
+		back = e.recheckUnavailableLocked(t) || back
+	}
+	if back {
 		e.arrangeLocked(arrangeOpts{})
 		e.changed()
 	}
-	return slices.ContainsFunc(t.ItemIDs(), func(id string) bool {
-		it := e.model.Items[id]
-		return it != nil && it.Kind == KindApp && it.WindowID != 0 && it.Status == StatusUnavailable
+	return slices.ContainsFunc(tabs, func(t *Tab) bool {
+		return slices.ContainsFunc(t.ItemIDs(), func(id string) bool {
+			it := e.model.Items[id]
+			return it != nil && it.Kind == KindApp && it.WindowID != 0 && it.Status == StatusUnavailable
+		})
 	})
 }
 
