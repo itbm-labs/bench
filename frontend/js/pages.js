@@ -85,7 +85,7 @@ export function reloadEntry(item) {
 
 // copyPageLink puts the address of the page that a Web item shows on the
 // clipboard, as Go gives it (PageLink), and says so.
-export async function copyPageLink(itemId) {
+async function copyPageLink(itemId) {
   const r = await act('PageLink', itemId);
   if (!r.ok) return;
   try {
@@ -108,7 +108,7 @@ function findOf(itemId) {
 // field the keyboard again, with what it has selected, so that typing
 // replaces it. Go moves the page down to make room, and gives Bench's UI
 // the keyboard (SetFindBar).
-export async function openPageFind(itemId) {
+async function openPageFind(itemId) {
   findOf(itemId);
   store.ui.findFocus = itemId;
   const r = await act('SetFindBar', itemId, true);
@@ -121,7 +121,7 @@ export async function openPageFind(itemId) {
 
 // closePageFind closes a Web item's find bar, which gives the page its
 // room and, in a focused pane, the keyboard back.
-export async function closePageFind(itemId) {
+async function closePageFind(itemId) {
   const f = findOf(itemId);
   f.none = false;
   if (store.ui.findFocus === itemId) store.ui.findFocus = null;
@@ -133,7 +133,7 @@ export async function closePageFind(itemId) {
 // says if there's none. It finds from the match selected, so it finds
 // when asked, with Return or the bar's arrows, rather than as each letter
 // is typed, which would skip the match that the letters before found.
-export async function findInPage(itemId, backwards) {
+async function findInPage(itemId, backwards) {
   const f = findOf(itemId);
   if (!f.text) return;
   f.busy = true;

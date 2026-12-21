@@ -68,7 +68,7 @@ layout = "side"
 `)
 	tab := m.Tabs[0]
 	// Three more Brave windows in the first pane: still one entry for them.
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		addAppItem(m, tab, tab.Leaves()[0], "com.brave.Browser", win(uint32ID(i), "com.brave.Browser", "x", i+1))
 	}
 	got := m.configPanes(tab, 2)
@@ -204,12 +204,7 @@ func TestResetTab(t *testing.T) {
 	}
 	first, second := code.Leaves()[0].Items, code.Leaves()[1].Items
 	in := func(list []string, id string) bool {
-		for _, x := range list {
-			if x == id {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(list, id)
 	}
 	if !in(first, "w3") || !in(first, "w4") || !in(second, "w5") {
 		t.Errorf("claimed items: %v %v", first, second)

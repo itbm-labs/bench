@@ -79,8 +79,8 @@ func roundTripConfigs() map[string]*Config {
 			{Name: "Thirds", Layout: "three", Sizes: []float64{33.333333333333336, 33.33, 0.0001}, SmallScreens: "tabs", Panes: []Pane{
 				{Items: []Item{{Web: "https://example.com/path#frag", Profile: "work"}}},
 				{Items: []Item{
-					{Web: "https://app.slack.com/client", Name: "Slack", KeepRunning: KeepRunningOf(true)},
-					{Web: "https://mail.google.com/mail/", KeepRunning: KeepRunningOf(false)},
+					{Web: "https://app.slack.com/client", Name: "Slack", KeepRunning: new(true)},
+					{Web: "https://mail.google.com/mail/", KeepRunning: new(false)},
 				}},
 			}},
 			{Name: "Stacked", Layout: "top-bottom", SmallScreens: "stack", Colour: ColourGrey, Screen: "Built-in Retina Display"},
@@ -320,8 +320,8 @@ func TestFormatColourAndKeepRunning(t *testing.T) {
 	c := Example()
 	c.Tabs[0].Colour = ColourBlue
 	c.Tabs[0].Panes[0].Items = []Item{
-		{Web: "https://app.slack.com/client", Name: "Slack", KeepRunning: KeepRunningOf(true)},
-		{Web: "https://mail.google.com/mail/", KeepRunning: KeepRunningOf(false)},
+		{Web: "https://app.slack.com/client", Name: "Slack", KeepRunning: new(true)},
+		{Web: "https://mail.google.com/mail/", KeepRunning: new(false)},
 	}
 	got := Format(c)
 	for _, want := range []string{"colour = \"blue\"\n", `{ web = "https://app.slack.com/client", name = "Slack", keep_running = true }`, `{ web = "https://mail.google.com/mail/", keep_running = false }`} {

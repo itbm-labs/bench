@@ -322,10 +322,6 @@ func (it Item) StartsAgain() bool { return it.StartAgain == nil || *it.StartAgai
 // background: keep_running, which is false if it's missing.
 func (it Item) KeepsRunning() bool { return it.KeepRunning != nil && *it.KeepRunning }
 
-// KeepRunningOf returns the keep_running field for a web item whose page
-// Bench, or the user, has set to keep running in the background, or not.
-func KeepRunningOf(on bool) *bool { return &on }
-
 // Launcher is a [[launcher]] entry: a terminal, or an app's window, that the
 // add dialog and Jump to… add each time they're chosen, first in their
 // lists. A terminal launcher types Run into the user's shell in Folder. An

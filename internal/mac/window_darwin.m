@@ -4,10 +4,10 @@
 // windows, so docked windows stay above it, and above them while it's
 // raised, Bench is active, and none of Bench's other windows has the
 // keyboard; it can't go into native full screen, but zooms to fill the
-// screen, at launch too; it
-// reports where its content area is, and when it's hidden and shown again;
-// and it decides which view in it has the keyboard focus. Bench's windows,
-// this one and the others, look as the appearance setting says.
+// screen, at launch too; it reports where its content area is, and when
+// it's hidden and shown again; and it decides which view in it has the
+// keyboard focus. Bench's windows, this one and the others, look as the
+// appearance setting says.
 //
 // Main thread only, apart from the entry points, which hop there, and
 // benchBenchPressHeld.

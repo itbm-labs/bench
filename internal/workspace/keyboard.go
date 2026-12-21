@@ -133,7 +133,7 @@ func (e *Engine) UseSuggestedShortcuts(fields string) error {
 	e.lock()
 	values := e.cfg.Shortcuts.Fields()
 	changes := map[string]string{}
-	for _, name := range strings.Fields(fields) {
+	for name := range strings.FieldsSeq(fields) {
 		if s, ok := e.keyStates[name]; ok && s.Suggestion != "" && s.Value == values[name] {
 			changes[name] = s.Suggestion
 		}

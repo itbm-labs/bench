@@ -350,13 +350,11 @@ func TestEventQueueConcurrentPushes(t *testing.T) {
 	const writers, each = 8, 200
 	var wg sync.WaitGroup
 	for w := range writers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for i := range each {
 				q.push(windowEvent(platform.WindowCreated, platform.WindowID(w*each+i+1), 0))
 			}
-		}()
+		})
 	}
 	got := receive(t, q, writers*each)
 	wg.Wait()

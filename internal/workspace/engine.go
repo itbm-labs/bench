@@ -275,7 +275,6 @@ const firstRunFile = "first-run-done"
 
 // Notice sources.
 const (
-	sourceConfig  = "config"
 	sourceRestore = "restore"
 	sourceState   = "state"
 	sourceWindows = "windows"
@@ -823,7 +822,7 @@ func newEngine(opts Options) *Engine {
 	}
 	em := opts.Emitter
 	if em == nil {
-		em = nopEmitter{}
+		em = NopEmitter{}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	log := opts.Log
@@ -1228,7 +1227,10 @@ func (e *Engine) Close() error {
 
 // stopTimersLocked stops every pending timer.
 func (e *Engine) stopTimersLocked() {
-	for _, t := range []clock.Timer{e.stateTimer, e.saveTimer, e.trustTimer, e.screenTimer, e.desktopTimer, e.updateTimer, e.preloadTimer, e.socketRetry} {
+	for _, t := range []clock.Timer{
+		e.stateTimer, e.saveTimer, e.trustTimer, e.screenTimer, e.desktopTimer, e.redockTimer, e.returnTimer, e.updateTimer, e.preloadTimer,
+		e.headerTimer, e.jumpTimer, e.escTimer, e.socketRetry,
+	} {
 		if t != nil {
 			t.Stop()
 		}
@@ -1427,27 +1429,28 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-// nopEmitter is the Emitter when none is given, as for bench arrange.
-type nopEmitter struct{}
+// NopEmitter is an Emitter that drops everything: the one used when none is
+// given. bench arrange embeds it, as it has no frontend.
+type NopEmitter struct{}
 
-func (nopEmitter) State(View)                             {}
-func (nopEmitter) Toast(string)                           {}
-func (nopEmitter) ActionToast(Toast)                      {}
-func (nopEmitter) Command(Command)                        {}
-func (nopEmitter) TermData(TermData)                      {}
-func (nopEmitter) PopOutTerminal(string, string) error    { return nil }
-func (nopEmitter) CloseTerminalWindow(string)             {}
-func (nopEmitter) ShowDropdown(string, string, int) error { return nil }
-func (nopEmitter) HideDropdown(string)                    {}
-func (nopEmitter) MenuBar(MenuBar)                        {}
-func (nopEmitter) BringForward()                          {}
-func (nopEmitter) ShortcutsChanged()                      {}
-func (nopEmitter) PauseShortcuts(bool)                    {}
-func (nopEmitter) FillScreen()                            {}
-func (nopEmitter) MoveToScreen(layout.Rect, bool)         {}
-func (nopEmitter) Quit()                                  {}
-func (nopEmitter) Relaunch()                              {}
-func (nopEmitter) Appearance(string)                      {}
-func (nopEmitter) ScreenWindows([]ScreenWindow)           {}
+func (NopEmitter) State(View)                             {}
+func (NopEmitter) Toast(string)                           {}
+func (NopEmitter) ActionToast(Toast)                      {}
+func (NopEmitter) Command(Command)                        {}
+func (NopEmitter) TermData(TermData)                      {}
+func (NopEmitter) PopOutTerminal(string, string) error    { return nil }
+func (NopEmitter) CloseTerminalWindow(string)             {}
+func (NopEmitter) ShowDropdown(string, string, int) error { return nil }
+func (NopEmitter) HideDropdown(string)                    {}
+func (NopEmitter) MenuBar(MenuBar)                        {}
+func (NopEmitter) BringForward()                          {}
+func (NopEmitter) ShortcutsChanged()                      {}
+func (NopEmitter) PauseShortcuts(bool)                    {}
+func (NopEmitter) FillScreen()                            {}
+func (NopEmitter) MoveToScreen(layout.Rect, bool)         {}
+func (NopEmitter) Quit()                                  {}
+func (NopEmitter) Relaunch()                              {}
+func (NopEmitter) Appearance(string)                      {}
+func (NopEmitter) ScreenWindows([]ScreenWindow)           {}
 
-func (nopEmitter) CheckShortcuts(map[string]string) []ShortcutView { return nil }
+func (NopEmitter) CheckShortcuts(map[string]string) []ShortcutView { return nil }

@@ -79,11 +79,10 @@ func (e *Engine) WindowStart() WindowStart {
 	fill := e.cfg.Settings.FillScreen && !left
 	e.filled = fill && !e.opts.Headless && !e.opts.Demo
 	if e.preferred == nil && s.ID != "" && !e.opts.Headless {
-		window := frame
-		if fill {
-			window = layout.Rect{}
+		e.preferred = screenStateOf(s)
+		if !fill {
+			e.preferred.Window = frame
 		}
-		e.preferred = &config.ScreenState{ID: s.ID, Name: s.Name, Frame: s.Frame, Window: window}
 	}
 	e.startWidth = frame.W
 	if fill {

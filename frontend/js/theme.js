@@ -28,7 +28,7 @@ function systemLight() {
 }
 
 // themeNow returns the colours in use: light or dark.
-export function themeNow() {
+function themeNow() {
   if (appearance === 'light' || appearance === 'dark') return appearance;
   return systemLight() ? 'light' : 'dark';
 }

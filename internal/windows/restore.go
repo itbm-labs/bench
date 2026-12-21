@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"slices"
 	"time"
@@ -142,12 +143,7 @@ func (m *Manager) RestoreAll() error {
 	errs := m.showHiddenLocked()
 	if len(m.parked) > 0 {
 		screens := m.p.Screens()
-		ids := make([]platform.WindowID, 0, len(m.parked))
-		for id := range m.parked {
-			ids = append(ids, id)
-		}
-		slices.Sort(ids)
-		for _, id := range ids {
+		for _, id := range slices.Sorted(maps.Keys(m.parked)) {
 			if err := m.unparkLocked(id, screens); err != nil {
 				errs = append(errs, err)
 			}
@@ -189,7 +185,7 @@ func (m *Manager) showHiddenLocked() []error {
 	var errs []error
 	running := m.p.RunningApps()
 	now := m.clk.Now()
-	for _, key := range sortedKeys(m.hidden) {
+	for _, key := range slices.Sorted(maps.Keys(m.hidden)) {
 		hid := m.hidden[key]
 		app, ok := findRunning(running, hid.BundleID, hid.PID)
 		if !ok {
@@ -343,7 +339,7 @@ func restoreFile(p platform.Platform, path string) (ParkedFile, Restored, []stri
 	if err := WriteParked(path, left); err != nil {
 		errs = append(errs, err)
 	}
-	return left, r.done, sortedKeys(r.shown), errors.Join(errs...)
+	return left, r.done, slices.Sorted(maps.Keys(r.shown)), errors.Join(errs...)
 }
 
 func removeParked(path string) error {
@@ -573,13 +569,4 @@ func primaryScreen(screens []platform.Screen) platform.Screen {
 
 func describeParked(rec ParkedWindow) string {
 	return describe(platform.Window{ID: rec.ID, BundleID: rec.BundleID, Title: rec.Title})
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	return keys
 }

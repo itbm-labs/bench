@@ -274,7 +274,7 @@ var headingPattern = regexp.MustCompile(`^(#{1,6})([ \t]|$)`)
 func clean(notes, version string) string {
 	var lines []string
 	skip, fence := false, false
-	for _, line := range strings.Split(notes, "\n") {
+	for line := range strings.SplitSeq(notes, "\n") {
 		line = strings.TrimSuffix(line, "\r")
 		switch strings.TrimSpace(line) {
 		case "<!-- install -->":
@@ -408,8 +408,8 @@ func render(it item) []byte {
 // releasesPage returns the page of every release, from a release's page:
 // .../releases/tag/v0.3.0 gives .../releases.
 func releasesPage(link string) string {
-	if i := strings.Index(link, "/releases/"); i >= 0 {
-		return link[:i] + "/releases"
+	if before, _, ok := strings.Cut(link, "/releases/"); ok {
+		return before + "/releases"
 	}
 	return link
 }

@@ -255,7 +255,7 @@ const UNREAD_MAX = 999;
 
 // hasUnread reports whether an unread count (ItemView's or TabView's
 // unread) has something unread: a count, or a dot.
-export function hasUnread(u) {
+function hasUnread(u) {
   return Boolean(u) && (u.count > 0 || Boolean(u.dot));
 }
 

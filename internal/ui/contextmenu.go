@@ -153,7 +153,7 @@ func cut(s string, n int) string {
 func lines(s string, n int) []string {
 	var out []string
 	line := ""
-	for _, w := range strings.Fields(s) {
+	for w := range strings.FieldsSeq(s) {
 		w = cut(w, n)
 		switch {
 		case line == "":

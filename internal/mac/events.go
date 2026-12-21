@@ -106,10 +106,10 @@ func (q *eventQueue) push(ev platform.Event) {
 // moves and resizes are coalesced with each other (see coalescesWith), so
 // that an older frame never comes after a newer one. A Web item's title,
 // address, and state may pass each other, since each carries only its own
-// text, or the whole state. A
-// move or resize keeps MouseDown from the one it replaces, because the
-// engine undocks a window only on a move with MouseDown, and the user's drag
-// mustn't be lost to a later move without it.
+// text, or the whole state. A move or resize keeps MouseDown from the one
+// it replaces, because the engine undocks a window only on a move with
+// MouseDown, and the user's drag mustn't be lost to a later move without
+// it.
 func (q *eventQueue) addLocked(ev platform.Event) bool {
 	if coalescible(ev.Kind) {
 		about := subjectOf(ev)

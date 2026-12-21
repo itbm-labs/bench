@@ -359,7 +359,7 @@ func TestNoticesAreListed(t *testing.T) {
 		for _, o := range f.owners {
 			known = append(known, holders[o]...)
 		}
-		for _, l := range strings.Split(string(data), "\n") {
+		for l := range strings.SplitSeq(string(data), "\n") {
 			for _, notice := range notices(l) {
 				if slices.ContainsFunc(known, func(h *regexp.Regexp) bool { return h.MatchString(notice) }) {
 					continue

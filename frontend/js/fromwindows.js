@@ -14,7 +14,7 @@ import { tile } from './tiles.js';
 // appKey returns a key that's the same for the windows of one app, as Go's
 // appKey does: its bundle ID, or for a page or terminal, its kind and name.
 // Go groups the windows it's sent the same way.
-export function appKey(it) {
+function appKey(it) {
   return it.bundleId ? it.bundleId.toLowerCase() : (it.kind || 'app') + ':' + String(it.app || '').toLowerCase();
 }
 

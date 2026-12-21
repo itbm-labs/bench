@@ -146,11 +146,9 @@ func (s *Server) accept() {
 			time.Sleep(50 * time.Millisecond)
 			continue
 		}
-		s.wg.Add(1)
-		go func() {
-			defer s.wg.Done()
+		s.wg.Go(func() {
 			s.serve(c)
-		}()
+		})
 	}
 }
 
@@ -185,7 +183,7 @@ type errorReply struct {
 	Error string `json:"error"`
 }
 
-// limited reads at most n bytes from r, then gives io.EOF.
+// limited reads at most n bytes from r, then gives an error.
 type limited struct {
 	r interface{ Read([]byte) (int, error) }
 	n int

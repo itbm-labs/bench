@@ -230,10 +230,9 @@ func (p *Platform) SetWindowAppearance(nsWindow unsafe.Pointer, appearance strin
 // window.NativeWindow(), across the top of the screen that Bench's window
 // is on, fraction of the screen's height tall, sliding it down from under
 // the menu bar, or fading it in where a screen is arranged above that one,
-// unless Reduce Motion is on. It gives the window the
-// keyboard without making Bench active, so the app in front stays in front
-// (decision 72). It runs on the main thread, later if it's called from
-// another goroutine.
+// unless Reduce Motion is on. It gives the window the keyboard without
+// making Bench active, so the app in front stays in front (decision 72). It
+// runs on the main thread, later if it's called from another goroutine.
 func (p *Platform) ShowDropdown(nsWindow unsafe.Pointer, fraction float64) {
 	if nsWindow == nil {
 		return

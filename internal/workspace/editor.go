@@ -11,11 +11,10 @@ import (
 
 // This file has the methods of the Tab properties dialog, which edits a
 // tab's name, layout, small-screen setting, colour, and display, or adds a
-// tab, and
-// of the other changes to the tabs that save config.toml as it does: adding
-// a tab for a window (Move to Tab ▸ New Tab), and deleting, moving, and
-// resetting tabs. The settings that apply to every tab are the Settings
-// dialog's (settings.go).
+// tab, and of the other changes to the tabs that save config.toml as it
+// does: adding a tab for a window (Move to Tab ▸ New Tab), and deleting,
+// moving, and resetting tabs. The settings that apply to every tab are the
+// Settings dialog's (settings.go).
 
 // PreviewTree returns the tree Tab properties would make for tab index
 // (-1 for a new tab) with a preset, for its preview: the tab's tree with the
@@ -62,13 +61,13 @@ func (e *Engine) previewIDsLocked() func(nodeType string) string {
 
 // SaveTab saves Tab properties: index -1 adds a tab and switches to it;
 // otherwise it renames the tab, changes its small-screen setting, colour,
-// and display (a nil draft.Screen keeps it, decision 79), and applies a
-// new preset, keeping the items in order. A name
-// that another tab has is numbered (uniqueTabName). The draft's place, if
-// it gives one, moves the tab there, as MoveTab does. It updates the
-// config, and saves config.toml when it can. The toast's Undo takes back
-// the changes to a tab that was there, in config.toml too (savedTabUndo);
-// a new tab puts the changes before it out of Undo's reach.
+// and display (a nil draft.Screen keeps it, decision 79), and applies a new
+// preset, keeping the items in order. A name that another tab has is
+// numbered (uniqueTabName). The draft's place, if it gives one, moves the
+// tab there, as MoveTab does. It updates the config, and saves config.toml
+// when it can. The toast's Undo takes back the changes to a tab that was
+// there, in config.toml too (savedTabUndo); a new tab puts the changes
+// before it out of Undo's reach.
 func (e *Engine) SaveTab(index int, draft TabDraft) error {
 	e.cfgMu.Lock()
 	defer e.cfgMu.Unlock()

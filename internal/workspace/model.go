@@ -458,11 +458,9 @@ func (m *Model) keepShown(t *Tab, id string) func() {
 		if !active || q == nil {
 			return
 		}
-		next := ""
+		next := m.nearestShown(q.Items, at)
 		if hid {
 			next = m.recentShown(q.Items, "")
-		} else {
-			next = m.nearestShown(q.Items, at)
 		}
 		if next != "" {
 			q.Active = next

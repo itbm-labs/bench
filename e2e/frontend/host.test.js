@@ -61,7 +61,7 @@ test('a web page\'s pane header shows its host, with its site emphasised', async
   assert.equal(looks.dir, 'rtl');
 });
 
-test('a page on another site, or that isn\'t secure, has a warning', async (t) => {
+test('a page on another site, or that isn\'t secure, has a warning', async () => {
   const cases = [
     {
       page: { url: 'https://evil.example/slack', host: 'evil.example', site: 'evil.example', offSite: true },
@@ -136,7 +136,7 @@ test('a web page with no page to show keeps the Web badge, as VS Code for the We
   assert.deepEqual(await chipOf(page, 'p2'), { badge: 'Web' });
 });
 
-test('a page with no web address has a warning, not the Web badge', async (t) => {
+test('a page with no web address has a warning, not the Web badge', async () => {
   const offSite = {
     text: 'Other site: page with no address', sub: null, site: null, none: 'page with no address', warning: 'off-site',
     label: 'Other site: a page with no address',
@@ -172,7 +172,7 @@ test('a page with no web address has a warning, not the Web badge', async (t) =>
   }
 });
 
-test('in a narrow pane, a page with no web address keeps its warning\'s icon', async (t) => {
+test('in a narrow pane, a page with no web address keeps its warning\'s icon', async () => {
   // Pane p1's share of the Comms tab, at 1,440 points: 422, 350, 307, 221
   // and 178 points wide.
   const cases = [
@@ -282,7 +282,7 @@ test('a long host loses its start, and its site stays whole', async (t) => {
   assert.ok(fit.title.startsWith('Other site: ' + host + '. '), fit.title);
 });
 
-test('in a narrow pane, the host chip gives way, but never cuts its site short', async (t) => {
+test('in a narrow pane, the host chip gives way, but never cuts its site short', async () => {
   const pages = {
     'login.microsoftonline.com': { host: 'login.microsoftonline.com', site: 'microsoftonline.com', offSite: true },
     'www.example.com': { host: 'www.example.com', site: 'example.com', notSecure: true },

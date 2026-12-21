@@ -211,7 +211,7 @@ function paneHint(view) {
 // in the tab strip, which their shortcuts number. While a tab has a
 // colour, the tabs' rows have the dots of their colours (tabDot). Windows
 // come in the order they were last used (ItemView.used), the latest first.
-export function paletteItems(view) {
+function paletteItems(view) {
   const items = [];
   const keys = keysOf(view);
   // Undo for the latest change, first, as Tab ▸ Undo names it, with the
@@ -405,7 +405,7 @@ const LAYOUT_HINTS = {
 // terminal in… for a folder with the folder picker (newTerminalIn), and
 // Browse… closes the dialog itself (browse). A window's row, not in a tab
 // or in another tab, can be ticked (tick, its ID), to add several.
-export function addItems(ui) {
+function addItems(ui) {
   const add = ui.add;
   if (!add) return [];
   return add.options.map((o) => ({
@@ -672,7 +672,7 @@ async function waitForWebApp(add, make) {
 // "code" in a tab's or window's name, and Return would then start the
 // launcher. A row with findAs is found by that label and hint instead of
 // those it shows. The add dialog has addFilter instead.
-export function filterItems(items, query) {
+function filterItems(items, query) {
   const words = wordsOf(query);
   if (!words.length) return items;
   let found = scoreItems(items, words, false);

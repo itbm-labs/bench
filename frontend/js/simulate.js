@@ -12,7 +12,7 @@ const button = () => document.getElementById('demo-simulate');
 const list = () => document.getElementById('demo-simulate-menu');
 
 // simulateShown reports whether Simulate's list shows.
-export function simulateShown() {
+function simulateShown() {
   const l = list();
   return Boolean(l && !l.hidden);
 }
@@ -33,7 +33,7 @@ export function showSimulate(shown = !simulateShown()) {
 
 // hideSimulate hides Simulate's list, giving the focus back to Simulate
 // with refocus.
-export function hideSimulate(refocus = false) {
+function hideSimulate(refocus = false) {
   if (!simulateShown()) return;
   showSimulate(false);
   if (refocus && button()) button().focus();

@@ -90,26 +90,25 @@ type presence map[itemRef][]string
 // preset ("custom" isn't allowed) or small-screen setting; more panes than
 // the preset has; sizes that don't have one positive number per child of
 // the preset's top-level split (they needn't add up to 100); an item with
-// none, or more than one, of app, web, vscode, and terminal, or with an empty
-// one; fields that don't apply to an item's kind (title and url are for app
-// items, url only with title, profile and keep_running for web items,
-// command for terminal items, and name for web, vscode, and terminal
-// items); a web address that
-// isn't https with a host; an empty or duplicate tab name (ignoring case); a
-// rule with no app, with both or neither of float and tab, or naming a tab
-// that doesn't exist; an unknown menu_bar, tab_shortcut_hints,
-// scroll_bars, appearance, density, pane_headers, update_interval,
-// covering_windows, new_windows, or follow_focus value; a non-positive compact_below; a gap below 0 or above
-// MaxGap; a terminal_font_size outside MinTerminalFontSize to
-// MaxTerminalFontSize; a dropdown_height outside MinDropdownHeight to
-// MaxDropdownHeight; an app item's url that has no scheme; a
-// non-positive launch_timeout; a terminal item with both command and run,
-// or start_again without run; a run that isn't one line of text; and a
-// launcher with no name, a name that another has (ignoring case), fields
-// that don't apply to its kind (see launcher), or, for a terminal
-// launcher, start_again without run. It doesn't check shortcuts: the
-// shortcuts package reports those when Bench registers them. A nil config
-// is one problem.
+// none, or more than one, of app, web, vscode, and terminal, or with an
+// empty one; fields that don't apply to an item's kind (title and url are
+// for app items, url only with title, profile and keep_running for web
+// items, command for terminal items, and name for web, vscode, and terminal
+// items); a web address that isn't https with a host; an empty or duplicate
+// tab name (ignoring case); a rule with no app, with both or neither of
+// float and tab, or naming a tab that doesn't exist; an unknown menu_bar,
+// tab_shortcut_hints, scroll_bars, appearance, density, pane_headers,
+// update_interval, covering_windows, new_windows, or follow_focus value; a
+// non-positive compact_below; a gap below 0 or above MaxGap; a
+// terminal_font_size outside MinTerminalFontSize to MaxTerminalFontSize; a
+// dropdown_height outside MinDropdownHeight to MaxDropdownHeight; an app
+// item's url that has no scheme; a non-positive launch_timeout; a terminal
+// item with both command and run, or start_again without run; a run that
+// isn't one line of text; and a launcher with no name, a name that another
+// has (ignoring case), fields that don't apply to its kind (see launcher),
+// or, for a terminal launcher, start_again without run. It doesn't check
+// shortcuts: the shortcuts package reports those when Bench registers them.
+// A nil config is one problem.
 func (c *Config) Validate() []Problem {
 	if c == nil {
 		return []Problem{{Message: "there's no config"}}
@@ -228,7 +227,7 @@ func (v *validator) tab(c *Config, i int, present presence) {
 	if strings.TrimSpace(t.Name) == "" {
 		v.add(label, "name", "needs a name")
 	} else {
-		for j := 0; j < i; j++ {
+		for j := range i {
 			if strings.EqualFold(c.Tabs[j].Name, t.Name) {
 				v.add(label, "name", "tab %d is already called %q; tab names must be unique, ignoring case", j+1, c.Tabs[j].Name)
 				break
@@ -431,7 +430,7 @@ func (v *validator) launcher(c *Config, i int, l Launcher) {
 	case strings.ContainsAny(l.Name, "\r\n"):
 		v.add("", field("name"), "must be one line")
 	default:
-		for j := 0; j < i; j++ {
+		for j := range i {
 			if strings.EqualFold(c.Launchers[j].Name, l.Name) {
 				v.add("", field("name"), "launcher %d is already called %q; launcher names must be unique, ignoring case", j+1, c.Launchers[j].Name)
 				break
