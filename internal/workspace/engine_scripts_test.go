@@ -420,7 +420,7 @@ func TestScriptSocketReplacesAStaleOne(t *testing.T) {
 	if _, err := control.Query(dir); err != nil || notice() != "" {
 		t.Errorf("Query: %v, notice %q", err, notice())
 	}
-	if got := h.e.scriptSocketPath(); got != path {
+	if got := scriptSocketPath(h.e); got != path {
 		t.Errorf("socket at %q, want %q", got, path)
 	}
 }
@@ -431,7 +431,7 @@ func TestNoScriptSocketForArrange(t *testing.T) {
 	dir := socketDir(t)
 	h := newScriptsHarness(t, setup{config: scriptsConfig(t), dir: dir, options: func(o *Options) { o.Headless = true }})
 	h.settle()
-	if got := h.e.scriptSocketPath(); got != "" {
+	if got := scriptSocketPath(h.e); got != "" {
 		t.Errorf("socket at %q", got)
 	}
 	if _, err := os.Lstat(filepath.Join(dir, control.SocketFile)); !errors.Is(err, fs.ErrNotExist) {
@@ -749,4 +749,15 @@ func TestScriptListHasColoursAndPages(t *testing.T) {
 	if !maps.Equal(got, want) {
 		t.Errorf("pages: %+v, want %+v", got, want)
 	}
+}
+
+// scriptSocketPath returns the socket's path while it's there, or "".
+func scriptSocketPath(e *Engine) string {
+	s := &e.sock
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.server == nil {
+		return ""
+	}
+	return s.server.Path()
 }

@@ -49,7 +49,7 @@ func TestCandidates(t *testing.T) {
 			{Href: "file:///etc/passwd", Rel: "icon"},
 			{Href: "data:text/html,<b>", Rel: "icon"},
 			{Href: "data:image/svg+xml,<svg/>", Rel: "icon"},
-			{Href: "data:image/png;base64,AAAA", Rel: "icon"},
+			{Href: " data:image/png;base64,AAAA\n", Rel: "icon"},
 		}, []string{"data:image/png;base64,AAAA", "https://example.com/favicon.ico"}},
 		{"/favicon.ico once", "https://example.com/", []Link{{Href: "https://example.com/favicon.ico#x", Rel: "icon"}},
 			[]string{"https://example.com/favicon.ico"}},

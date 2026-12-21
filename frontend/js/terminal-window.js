@@ -1,15 +1,15 @@
 // A popped-out terminal's own window. The shell opens it at
-// /?terminal=<item ID>, and it shows just that terminal, filling the window.
-// It doesn't call Ready or report a pane area: those belong to Bench's main
-// window. When the user closes the window while the terminal is running
-// something, Go keeps it open and asks here first (confirm-close-terminal).
-// A right-click in the terminal opens its menu, with the main window's
-// entries, drawn in HTML even in the app: native menus show in the main
-// window (decision 71), and this window has no web pages or docked
-// windows for raised mode to hide. A bar
-// along the window's top, and the menu, have Back to Bench, which puts the
-// terminal back in the focused pane, as the Window menu's Back to Bench and
-// dragging the window onto a pane do.
+// /?terminal=<item ID>, and it shows just that terminal, filling the
+// window. It doesn't call Ready or report a pane area: those belong to
+// Bench's main window. When the user closes the window while the terminal
+// is running something, Go keeps it open and asks here first
+// (confirm-close-terminal). A right-click in the terminal opens its menu,
+// with the main window's entries, drawn in HTML even in the app: native
+// menus show in the main window (decision 71), and this window has no web
+// pages or docked windows for raised mode to hide. A bar along the window's
+// top, and the menu, have Back to Bench, which puts the terminal back in
+// the focused pane, as the Window menu's Back to Bench and dragging the
+// window onto a pane do.
 //
 // The drop-down terminal (dropdown.go) loads the same page at
 // /?dropdown=1&terminal=<item ID>, in a panel that slides down from the top

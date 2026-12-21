@@ -423,9 +423,9 @@ func (e *Engine) pressCloseSoonLocked(items []*Item) {
 }
 
 // pressCloseLaterLocked asks the windows that waited for Bench to be
-// lowered to close.
+// lowered to close, unless another of Bench's windows is still raised.
 func (e *Engine) pressCloseLaterLocked() {
-	if len(e.closePress) == 0 {
+	if e.overlay || len(e.closePress) == 0 {
 		return
 	}
 	ids := e.closePress

@@ -75,6 +75,20 @@ func (e *Engine) newWindowsOfLocked(app platform.App) []platform.Window {
 	return out
 }
 
+// freeWindowsOfLocked returns a running app's windows that are in no tab, in
+// the order they were first seen: those Bench doesn't manage, and new ones
+// it hasn't seen yet.
+func (e *Engine) freeWindowsOfLocked(app platform.App) []platform.Window {
+	free := e.newWindowsOfLocked(app)
+	for _, w := range e.unmanaged {
+		if sameApp(w.BundleID, app.BundleID) {
+			free = append(free, w)
+		}
+	}
+	sortByCreated(free)
+	return free
+}
+
 // withApp fills in a window's app from the app it was listed for.
 func withApp(w platform.Window, app platform.App) platform.Window {
 	if w.BundleID == "" {

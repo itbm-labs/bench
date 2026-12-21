@@ -53,6 +53,7 @@ func (e *Engine) ReadyWindow(key string) (View, error) {
 		e.p.SetWindowRaised(key, false)
 		e.noteOverlayLocked()
 		e.arrangeLocked(arrangeOpts{})
+		e.pressCloseLaterLocked()
 	}
 	return e.buildViewLocked(), nil
 }
@@ -152,11 +153,11 @@ func (e *Engine) TermSnapshot(itemID string) (TermSnapshot, error) {
 // returns the terminal's recent output, as TermSnapshot does. view names
 // the window: term.ViewMain for Bench's main window, a display's window's
 // key for that window, or term.ViewOwn for the terminal's own window. Each
-// query from the terminal's program for
-// the terminal's attributes (DA1) is then answered once: by the terminals'
-// host in output up to the snapshot, and in output that no window draws,
-// and by the window after it. Attaching again changes nothing. Like
-// TermSnapshot, it takes the engine's lock only to look up the item.
+// query from the terminal's program for the terminal's attributes (DA1) is
+// then answered once: by the terminals' host in output up to the snapshot,
+// and in output that no window draws, and by the window after it. Attaching
+// again changes nothing. Like TermSnapshot, it takes the engine's lock only
+// to look up the item.
 func (e *Engine) TermAttach(itemID, view string) (TermSnapshot, error) {
 	e.lock()
 	it := e.model.Items[itemID]
@@ -317,7 +318,7 @@ func (e *Engine) SetDemoScreen(screen string, fitWidth float64) error {
 		if !sameDisplay(e.preferred, s) {
 			e.forgetWentBackLocked()
 		}
-		e.setPreferredLocked(&config.ScreenState{ID: s.ID, Name: s.Name, Frame: s.Frame})
+		e.setPreferredLocked(screenStateOf(s))
 	}
 	e.arrangeLocked(arrangeOpts{})
 	e.touch()

@@ -269,14 +269,13 @@ func (e *Engine) onWindowDestroyed(ev platform.Event) {
 	e.forgetCoveredLocked(id)
 }
 
-// onAppTerminated keeps a quitting app's items, without windows, so that its
-// windows match back into place when it opens again. Popped-out items,
+// onAppTerminated keeps a quitting app's items, without windows, so that
+// its windows match back into place when it opens again. Popped-out items,
 // items whose windows Bench was closing, and unmanaged windows of the app
-// are forgotten. Unless the user is logging
-// out, the user quit the app, so tab switches leave it closed until it
-// opens again. If another copy of the app is running, as when an updater
-// starts the new version before the old one has quit, only the windows of
-// the copy that quit go.
+// are forgotten. Unless the user is logging out, the user quit the app, so
+// tab switches leave it closed until it opens again. If another copy of the
+// app is running, as when an updater starts the new version before the old
+// one has quit, only the windows of the copy that quit go.
 func (e *Engine) onAppTerminated(ev platform.Event) {
 	app := ev.App
 	if app.BundleID == "" {
@@ -892,26 +891,24 @@ func (e *Engine) quietLocked(bundleID string) bool {
 	return ok
 }
 
-// scheduleScreenSettleLocked waits for the screens to settle, as after
-// they change or the Mac wakes, then works out the size class again, moves
-// Bench's window back to the display that the user chose for it if that
-// has come back, or else fills the screen again if Bench filled it before
-// (refillLocked), and notes that the user chose the display that they
-// moved the window to (screensSettledLocked), looks again
-// for the current tab's windows that were on another desktop, and
-// rearranges the tab, without changing focus. Each window that an app
-// moved by itself gets its full number of tries again (see
-// redockSoonLocked), as the moves that used them up may have been macOS's,
-// and a window that kept moving out of its pane is docked again.
-// The windows that Bench parked because they covered it are parked again
-// if macOS has moved them back on screen (reparkCoveredLocked), unless
-// their app is in front, which gets them back (retryCoveredLocked), or
-// covering_windows is "leave". A
-// drop-down terminal that shows on a display that has gone shows again on
-// Bench's (dropdownScreensLocked).
-// screens says that the screens changed, or that Bench's window went to
-// another screen, so that macOS moves Bench's window too until they
-// settle (see screensMoved).
+// scheduleScreenSettleLocked waits for the screens to settle, as after they
+// change or the Mac wakes, then works out the size class again, moves
+// Bench's window back to the display that the user chose for it if that has
+// come back, or else fills the screen again if Bench filled it before
+// (refillLocked), and notes that the user chose the display that they moved
+// the window to (screensSettledLocked), looks again for the current tab's
+// windows that were on another desktop, and rearranges the tab, without
+// changing focus. Each window that an app moved by itself gets its full
+// number of tries again (see redockSoonLocked), as the moves that used them
+// up may have been macOS's, and a window that kept moving out of its pane
+// is docked again. The windows that Bench parked because they covered it
+// are parked again if macOS has moved them back on screen
+// (reparkCoveredLocked), unless their app is in front, which gets them back
+// (retryCoveredLocked), or covering_windows is "leave". A drop-down
+// terminal that shows on a display that has gone shows again on Bench's
+// (dropdownScreensLocked). screens says that the screens changed, or that
+// Bench's window went to another screen, so that macOS moves Bench's window
+// too until they settle (see screensMoved).
 func (e *Engine) scheduleScreenSettleLocked(screens bool) {
 	e.screenGen++
 	gen := e.screenGen

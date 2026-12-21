@@ -85,7 +85,7 @@ type View struct {
 	// setting, where auto is compact in the compact size class. It sizes the
 	// pane headers, their sub-tabs, and their buttons. TitleBar is the
 	// title bar's, which in the app keeps the density it had at launch, as
-	// the window's native title bar does (see titleBarLocked).
+	// the window's native title bar does (see shownTitleBarLocked).
 	// Both follow the density that Settings previews, if any
 	// (PreviewSettings), as does Display.
 	Density  string `json:"density"`
@@ -888,21 +888,19 @@ type WebsiteResult struct {
 type Command struct {
 	// Name is "open-palette", "toggle-palette", "new-tab",
 	// "new-tab-from-windows" (the New tab dialog, with "Windows that are
-	// open" chosen), "edit-tab" (the current tab's properties),
-	// "settings", "keyboard-settings" (Settings, at its Keyboard section),
-	// "first-run",
-	// "focus-terminal" (give the terminal ItemID the keyboard focus, because
-	// its pane was focused: the engine has already activated Bench and
-	// given its UI the keyboard), "switching" and "switch-refused" (around
-	// a tab's shortcut's switch: see Tab), "confirm-quit" (ask before
-	// quitting, as Terminals are running something),
+	// open" chosen), "edit-tab" (the current tab's properties), "settings",
+	// "keyboard-settings" (Settings, at its Keyboard section), "first-run",
+	// "focus-terminal" (give the terminal ItemID the keyboard focus,
+	// because its pane was focused: the engine has already activated Bench
+	// and given its UI the keyboard), "switching" and "switch-refused"
+	// (around a tab's shortcut's switch: see Tab), "confirm-quit" (ask
+	// before quitting, as Terminals are running something),
 	// "confirm-close-terminal" (ask, in the terminal ItemID's own window,
-	// before closing it, as it's running something), "paste-terminal"
-	// (type Text into the terminal ItemID, as a paste, in the window that
-	// shows it: the paths of files dropped on it), or, from Pane ▸ Page,
-	// "find-in-page" and
-	// "copy-page-link" (open the Web item ItemID's find bar, or put its
-	// page's link on the clipboard).
+	// before closing it, as it's running something), "paste-terminal" (type
+	// Text into the terminal ItemID, as a paste, in the window that shows
+	// it: the paths of files dropped on it), or, from Pane ▸ Page,
+	// "find-in-page" and "copy-page-link" (open the Web item ItemID's find
+	// bar, or put its page's link on the clipboard).
 	Name   string `json:"name"`
 	ItemID string `json:"itemId,omitempty"`
 	// Text is what paste-terminal types.

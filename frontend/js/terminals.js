@@ -262,18 +262,17 @@ function create(id) {
   // Addresses that a program prints as plain text open as the links it
   // prints with OSC 8 do.
   term.loadAddon(new WebLinksAddon(handler.activate, { hover: handler.hover, leave: handler.leave }));
-  // early holds output that arrives while the snapshot is on its way, as
-  // { at, bytes }; seen is the offset the output written so far ends at,
+  // early holds output that arrives while the snapshot is on its way, as {
+  // at, bytes }; seen is the offset the output written so far ends at,
   // drawn how far xterm.js has drawn it, and acked how far Go has been told
   // about. replaying is set while the snapshot is drawn. typed holds input
   // waiting to be sent, in pieces (see send), and sending is set while some
-  // is on its way. ended
-  // follows the item's ended, and noted is set once ENDED is written.
-  // While the terminal moves, hadFocus says whether it had the focus
-  // before, findHad whether its find bar's field had it, and focusHeld is
-  // set if a focus report was held back. size is the text size that ⌘+ and
-  // ⌘− have given it, or 0 for the settings' size. find is its find bar,
-  // once it has one (findBar).
+  // is on its way. ended follows the item's ended, and noted is set once
+  // ENDED is written. While the terminal moves, hadFocus says whether it
+  // had the focus before, findHad whether its find bar's field had it, and
+  // focusHeld is set if a focus report was held back. size is the text size
+  // that ⌘+ and ⌘− have given it, or 0 for the settings' size. find is its
+  // find bar, once it has one (findBar).
   const s = {
     id, host, term, fit, search, opened: false, ready: false, early: [], cols: 0, rows: 0, frame: 0, ro: null,
     seen: 0, drawn: 0, acked: 0, replaying: false, typed: [], sending: false, ended: false, noted: false,

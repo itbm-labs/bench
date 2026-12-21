@@ -308,17 +308,11 @@ func launcherTarget(l config.Launcher) (filter, link string) {
 // whose title has filter, ignoring case: one Bench doesn't manage, or a new
 // one it hasn't seen yet.
 func (e *Engine) freeWindowLocked(bundleID, filter string) (platform.Window, bool) {
-	var free []platform.Window
-	for _, w := range e.unmanaged {
-		if sameApp(w.BundleID, bundleID) {
-			free = append(free, w)
-		}
+	app, ok := e.runningAppLocked(bundleID)
+	if !ok {
+		return platform.Window{}, false
 	}
-	if app, ok := e.runningAppLocked(bundleID); ok {
-		free = append(free, e.newWindowsOfLocked(app)...)
-	}
-	sortByCreated(free)
-	for _, w := range free {
+	for _, w := range e.freeWindowsOfLocked(app) {
 		if containsFold(w.Title, filter) {
 			return w, true
 		}

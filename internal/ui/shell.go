@@ -529,10 +529,10 @@ func onceNative(w *application.WebviewWindow, f func(nsWindow unsafe.Pointer)) {
 // openMain creates Bench's main window, on the screen that start names.
 // Closing it hides it, until Bench quits; the menu bar item's Show Bench,
 // the jump shortcut, and clicking Bench in the Dock (reopen) bring it back.
-// attach, if not nil, gets the window once it has an
-// NSWindow, when it's first shown or focused or its page has loaded the
-// Wails runtime. If start says to fill the screen, fill, if not nil, gets
-// the window on the main thread before it's first shown, to fill it.
+// attach, if not nil, gets the window once it has an NSWindow, when it's
+// first shown or focused or its page has loaded the Wails runtime. If start
+// says to fill the screen, fill, if not nil, gets the window on the main
+// thread before it's first shown, to fill it.
 func (s *appShell) openMain(start workspace.WindowStart, attach, fill func(*application.WebviewWindow)) {
 	s.lookMu.Lock()
 	s.appearance = start.Appearance

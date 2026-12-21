@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/itbm/bench/internal/atomicfile"
 	"github.com/itbm/bench/internal/layout"
 )
 
@@ -56,7 +57,7 @@ func LoadState(path string, cfg *Config) (*State, *SetAside, error) {
 		return nil, nil, err
 	case bad != nil:
 		if err := setAside(path, true); err != nil {
-			return nil, nil, fmt.Errorf("setting aside the state, because %v: %w", bad, err)
+			return nil, nil, fmt.Errorf("setting aside the state, because %w: %w", bad, err)
 		}
 		return nil, wholeAside(s, bad), nil
 	case s == nil:
@@ -163,7 +164,7 @@ func setAside(path string, move bool) error {
 	if info, err := os.Stat(path); err == nil {
 		perm = info.Mode().Perm()
 	}
-	return writeFileAtomic(bad, data, perm)
+	return atomicfile.Write(bad, data, perm)
 }
 
 // readState reads state.json, and checks and tidies it. If it doesn't pass
@@ -367,7 +368,7 @@ func tidyState(s *State) {
 		s.Items = map[string]ItemState{}
 	}
 	// The drop-down is a terminal out of the tabs.
-	if !contains(s.Floating, s.Dropdown) || s.Items[s.Dropdown].Kind != stateKindBuiltin {
+	if !slices.Contains(s.Floating, s.Dropdown) || s.Items[s.Dropdown].Kind != stateKindBuiltin {
 		s.Dropdown = ""
 	}
 	for kind, size := range s.Dialogs {
@@ -389,7 +390,7 @@ func tidyTab(t *TabState) []string {
 		t.FromPreset = ""
 	}
 	panes := treePanes(t.Root)
-	if len(panes) > 0 && !contains(panes, t.Focus) && t.Focus != layout.CompactPaneID {
+	if len(panes) > 0 && !slices.Contains(panes, t.Focus) && t.Focus != layout.CompactPaneID {
 		t.Focus = panes[0]
 	}
 	// A pane that shows nothing would have all its windows parked.
@@ -399,7 +400,7 @@ func tidyTab(t *TabState) []string {
 		}
 	})
 	items := treeItems(t.Root)
-	if !contains(items, t.CompactShown) {
+	if !slices.Contains(items, t.CompactShown) {
 		t.CompactShown = ""
 	}
 	return items
@@ -415,7 +416,7 @@ func tidyClosed(s *State) {
 		c := &s.Closed[i]
 		items := tidyTab(&c.Tab)
 		for id := range c.Items {
-			if !contains(items, id) {
+			if !slices.Contains(items, id) {
 				delete(c.Items, id)
 			}
 		}
@@ -532,15 +533,6 @@ func idNumber(id string) (int, bool) {
 	return n, true
 }
 
-func contains(list []string, s string) bool {
-	for _, v := range list {
-		if v == s {
-			return true
-		}
-	}
-	return false
-}
-
 // SaveState writes state.json atomically, creating the folder if needed.
 func SaveState(path string, s *State) error {
 	if s == nil {
@@ -555,7 +547,7 @@ func SaveState(path string, s *State) error {
 	if info, err := os.Stat(path); err == nil {
 		perm = info.Mode().Perm()
 	}
-	if err := writeFileAtomic(path, data, perm); err != nil {
+	if err := atomicfile.Write(path, data, perm); err != nil {
 		return fmt.Errorf("saving the state: %w", err)
 	}
 	return nil

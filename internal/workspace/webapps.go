@@ -203,8 +203,8 @@ func (e *Engine) cantMakeLocked(browser string) error {
 
 // replaceWithWebAppLocked puts a new App item for a web app in a Web item's
 // place, in every tab that holds it (see Model.Replace), and closes the Web
-// item's view. The web app's window comes to the new
-// item, as addAppLocked and addMadeWebAppLocked find their windows:
+// item's view. The web app's window comes to the new item, as addAppLocked
+// and addMadeWebAppLocked find their windows:
 //
 //   - For a web app the user has just made (made), the window that Bench
 //     has put in the current tab already, by new_windows, as a Chromium
@@ -298,17 +298,10 @@ func (e *Engine) webAppWindowLocked(bundleID string, made bool) (*Item, platform
 	if !running {
 		return nil, platform.Window{}, false
 	}
-	var free []platform.Window
-	for _, w := range e.unmanaged {
-		if sameApp(w.BundleID, bundleID) {
-			free = append(free, w)
-		}
-	}
-	free = append(free, e.newWindowsOfLocked(app)...)
+	free := e.freeWindowsOfLocked(app)
 	if len(free) == 0 {
 		return nil, platform.Window{}, false
 	}
-	sortByCreated(free)
 	return nil, free[0], true
 }
 

@@ -196,7 +196,7 @@ func (e *Engine) pollEdgeLocked(ed *edgeDrag) {
 	if e.clk.Now().Sub(ed.start) >= edgeLimit {
 		e.stopEdgeLocked()
 		it := e.model.Items[ed.item]
-		if it != nil && it.WindowID == ed.window && e.model.CurrentTab() == ed.tab && e.dockedHereLocked(it) {
+		if it != nil && it.WindowID == ed.window && slices.Contains(e.shownTabsLocked(), ed.tab) && e.dockedHereLocked(it) {
 			e.undockLocked(it, layout.Rect{})
 			return
 		}

@@ -663,6 +663,23 @@ func TestHoldingAnEdgeTooLongUndocks(t *testing.T) {
 	}
 }
 
+// TestHoldingAnEdgeOnADisplayTooLongUndocks checks that the limit works for
+// a tab that shows in another display's window too, though it isn't the
+// current tab.
+func TestHoldingAnEdgeOnADisplayTooLongUndocks(t *testing.T) {
+	h := displaysHarness(t, setup{})
+	mustOK(t, h.e.SwitchTab(h.tabIndex("Code")))
+	h.settle()
+	brave := h.windowID(braveID, "Wails v3 docs")
+	f := h.frame(brave)
+	f.W += 100
+	h.holdEdge(brave, f)
+	h.advance(edgeLimit + time.Second)
+	if it := h.item(h.itemOf(brave)); it.Status != StatusUndocked {
+		t.Errorf("Brave's window is %s after the limit, want undocked", it.Status)
+	}
+}
+
 // TestDraggingAnEdgeWhileTheTabChanges checks that a window whose tab is
 // no longer shown when the user lets go doesn't resize any panes.
 func TestDraggingAnEdgeWhileTheTabChanges(t *testing.T) {

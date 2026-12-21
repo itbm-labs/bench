@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -97,21 +98,8 @@ func screenNamed(screens []platform.Screen, name string) (platform.Screen, bool)
 		return platform.Screen{}, false
 	}
 	return slices.MinFunc(found, func(a, b platform.Screen) int {
-		if a.Frame.X != b.Frame.X {
-			return compareFloat(a.Frame.X, b.Frame.X)
-		}
-		return compareFloat(a.Frame.Y, b.Frame.Y)
+		return cmp.Or(cmp.Compare(a.Frame.X, b.Frame.X), cmp.Compare(a.Frame.Y, b.Frame.Y))
 	}), true
-}
-
-func compareFloat(a, b float64) int {
-	switch {
-	case a < b:
-		return -1
-	case a > b:
-		return 1
-	}
-	return 0
 }
 
 // windowsAllowedLocked reports whether Bench opens windows on other
@@ -297,6 +285,13 @@ func (e *Engine) placeTabsLocked() {
 				break
 			}
 		}
+	}
+	if slices.ContainsFunc(gone, func(w *benchWin) bool { return w.raised }) {
+		// Its page can't lower it any more. Tabs are placed as Bench
+		// arranges them, and pressing closes arranges them again, so
+		// that waits.
+		e.noteOverlayLocked()
+		e.after(0, e.pressCloseLaterLocked)
 	}
 	if len(gone) > 0 || len(opened) > 0 {
 		e.windowsChangedLocked(gone, opened)
@@ -505,6 +500,7 @@ func (e *Engine) SetWindowOverlay(key string, open bool) error {
 	}
 	e.arrangeLocked(arrangeOpts{})
 	e.focusWebLaterLocked()
+	e.pressCloseLaterLocked()
 	return nil
 }
 
@@ -753,6 +749,6 @@ func (e *Engine) winWidthLocked(w *benchWin) float64 {
 }
 
 // screenStateOf returns a display as state.json names it.
-func screenStateOf(s platform.Screen) config.ScreenState {
-	return config.ScreenState{ID: s.ID, Name: s.Name, Frame: s.Frame}
+func screenStateOf(s platform.Screen) *config.ScreenState {
+	return &config.ScreenState{ID: s.ID, Name: s.Name, Frame: s.Frame}
 }

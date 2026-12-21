@@ -85,12 +85,12 @@ func TestClaimFallsBackToConfig(t *testing.T) {
 	if !ok || ti != 1 || p != m.Tabs[1].Leaves()[0] {
 		t.Errorf("unfiltered: got %d %v %v", ti, p, ok)
 	}
-	ti, p, ok = m.FilterClaim(cfg, "com.brave.Browser", "GitHub home")
+	ti, p, ok = filterClaim(m, cfg, "com.brave.Browser", "GitHub home")
 	if !ok || ti != 0 || p != m.Tabs[0].Leaves()[len(m.Tabs[0].Leaves())-1] {
 		t.Errorf("filtered: got %d %v %v", ti, p, ok)
 	}
-	if _, _, ok := m.FilterClaim(cfg, "com.brave.Browser", "Docs"); ok {
-		t.Errorf("FilterClaim should ignore entries without a title")
+	if _, _, ok := filterClaim(m, cfg, "com.brave.Browser", "Docs"); ok {
+		t.Errorf("filterClaim should ignore entries without a title")
 	}
 }
 
@@ -228,7 +228,7 @@ layout = "single"
 		win(22, brave, "New Tab", 3),
 		win(23, brave, "Extra", 4),
 	}
-	bound, rest := m.MatchRemembered(ws)
+	bound, rest := matchRemembered(m, ws)
 	if len(bound) != 3 || len(rest) != 1 || rest[0].ID != 23 {
 		t.Fatalf("bound %d, rest %v", len(bound), rest)
 	}
@@ -253,17 +253,17 @@ layout = "single"
 `)
 	brave := "com.brave.Browser"
 	// A placeholder that never had a window isn't matched by creation order.
-	if bound, rest := m.MatchRemembered([]platform.Window{win(1, brave, "Docs", 1)}); len(bound) != 0 || len(rest) != 1 {
+	if bound, rest := matchRemembered(m, []platform.Window{win(1, brave, "Docs", 1)}); len(bound) != 0 || len(rest) != 1 {
 		t.Fatalf("placeholder matched: %d bound", len(bound))
 	}
 	// A remembered item with a filter only takes windows that fit it.
 	gh := m.Items["w2"]
 	m.Bind(gh, win(5, brave, "GitHub · home", 1))
 	m.Unbind(gh)
-	if bound, _ := m.MatchRemembered([]platform.Window{win(6, brave, "Docs", 2)}); len(bound) != 0 {
+	if bound, _ := matchRemembered(m, []platform.Window{win(6, brave, "Docs", 2)}); len(bound) != 0 {
 		t.Errorf("filtered item took a window that doesn't fit")
 	}
-	if bound, _ := m.MatchRemembered([]platform.Window{win(7, brave, "GitHub · PR", 3)}); len(bound) != 1 || bound[0] != gh {
+	if bound, _ := matchRemembered(m, []platform.Window{win(7, brave, "GitHub · PR", 3)}); len(bound) != 1 || bound[0] != gh {
 		t.Errorf("filtered item didn't take a window that fits")
 	}
 }
@@ -279,7 +279,28 @@ layout = "single"
 	// The placeholder's title is Calendar's name, as is the title of
 	// Calendar's main window, but it never had a window: it isn't a
 	// remembered item.
-	if bound, rest := m.MatchRemembered([]platform.Window{win(1, "com.apple.iCal", "Calendar", 1)}); len(bound) != 0 || len(rest) != 1 {
+	if bound, rest := matchRemembered(m, []platform.Window{win(1, "com.apple.iCal", "Calendar", 1)}); len(bound) != 0 || len(rest) != 1 {
 		t.Errorf("a config placeholder matched by title: %d bound", len(bound))
 	}
+}
+
+// filterClaim is Claim limited to title filters: it reports a pane only if
+// an entry with a title filter claims the window.
+func filterClaim(m *Model, cfg *config.Config, bundleID, title string) (int, *layout.Node, bool) {
+	if ti, p, ok := m.claimByItems(bundleID, title, true); ok {
+		return ti, p, true
+	}
+	return m.claimByConfig(cfg, bundleID, title, true)
+}
+
+// matchRemembered binds windows to App items that have none, among the
+// app's items that had a window before (an app that quit and opened again,
+// or Bench restarting after the app did): first by bundle ID and exact
+// title, then by creation order. Title filters are respected throughout.
+// The windows are in creation order. It returns the windows it bound and
+// those it didn't.
+func matchRemembered(m *Model, ws []platform.Window) (bound []*Item, rest []platform.Window) {
+	bound, rest = m.MatchByTitle(ws)
+	more, rest := m.MatchByCreation(rest)
+	return append(bound, more...), rest
 }

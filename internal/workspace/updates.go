@@ -16,14 +16,14 @@ import (
 // In a Bench.app that has an updater (Options.Updater, which is Sparkle),
 // the updater looks, at most once in each interval, in the appcast of the
 // latest release. Bench turns its scheduled look on and off with the
-// setting, and gives it the interval. When it
-// finds a newer version, a notice says so, with Install…, which shows the
-// updater's window for it. There, the user installs the new version, skips
-// it, or puts it off until the updater's next look. The notice has no
-// Dismiss: the updater doesn't look again until the user answers in its
-// window. The updater downloads the new version, checks its signature, and
-// installs it as Bench quits and reopens. Bench ▸ Check for Updates… asks
-// the updater to look at once, with or without the setting.
+// setting, and gives it the interval. When it finds a newer version, a
+// notice says so, with Install…, which shows the updater's window for it.
+// There, the user installs the new version, skips it, or puts it off until
+// the updater's next look. The notice has no Dismiss: the updater doesn't
+// look again until the user answers in its window. The updater downloads
+// the new version, checks its signature, and installs it as Bench quits and
+// reopens. Bench ▸ Check for Updates… asks the updater to look at once,
+// with or without the setting.
 //
 // Without an updater, Bench asks GitHub for the latest release itself
 // (Options.LatestRelease), at most once in each interval, and the notice has

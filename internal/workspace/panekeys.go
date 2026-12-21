@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -469,13 +470,7 @@ func percents(sizes []float64) []int {
 	}
 	slices.SortStableFunc(order, func(a, b int) int {
 		ra, rb := sizes[a]-math.Floor(sizes[a]), sizes[b]-math.Floor(sizes[b])
-		switch {
-		case ra > rb:
-			return -1
-		case ra < rb:
-			return 1
-		}
-		return 0
+		return cmp.Compare(rb, ra)
 	})
 	for k := 0; k < left && k < len(order); k++ {
 		out[order[k]]++

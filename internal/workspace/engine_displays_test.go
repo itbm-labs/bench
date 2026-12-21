@@ -394,3 +394,62 @@ func TestScreenTabsSaved(t *testing.T) {
 		t.Errorf("state.json has no tab for the monitor:\n%s", data)
 	}
 }
+
+// TestDisplaysTabSplitsForItsOwnWindow checks that splitting a pane goes by
+// the size of the window that shows the tab: on a wide monitor, a pane of
+// the top-level row gets a neighbour in that row, though the main window is
+// small enough for the stack view.
+func TestDisplaysTabSplitsForItsOwnWindow(t *testing.T) {
+	c := strings.Replace(displaysConfig(t), "sizes = [60, 40]\nsmall_screens = \"tabs\"\n", "sizes = [60, 40]\n", 1)
+	h := displaysHarness(t, setup{config: c})
+	research := h.tabIndex("Research")
+	mustOK(t, h.e.SwitchTab(research))
+	h.settle()
+	tab := h.e.model.Tab(research)
+	if tab.SmallScreens == layout.Tabs || h.view().SizeClass != "compact" {
+		t.Fatalf("small screens %q, main window %s; want the stack view in a compact window", tab.SmallScreens, h.view().SizeClass)
+	}
+	_, err := h.e.SplitPane(layout.Leaves(tab.Root)[0].ID, string(layout.Right))
+	mustOK(t, err)
+	if n := len(tab.Root.Children); n != 3 {
+		t.Errorf("the tab's row has %d panes, want 3 side by side", n)
+	}
+}
+
+// TestCloseWaitsForDisplaysWindowToBeLowered checks that a window that Bench
+// is to close while a display's window is raised is asked once that window is
+// lowered, or has closed as its display went.
+func TestCloseWaitsForDisplaysWindowToBeLowered(t *testing.T) {
+	lowered := map[string]func(h *harness) error{
+		"lowered":   func(h *harness) error { return h.e.SetWindowOverlay(dellKey, false) },
+		"reloaded":  func(h *harness) error { _, err := h.e.ReadyWindow(dellKey); return err },
+		"unplugged": func(h *harness) error { return h.p.UnplugScreen(dell.ID) },
+	}
+	for name, lower := range lowered {
+		t.Run(name, func(t *testing.T) {
+			h := displaysHarness(t, setup{})
+			brave := h.windowID(braveID, "Wails v3 docs")
+			mustOK(t, h.e.SetWindowOverlay(dellKey, true))
+			_, err := h.e.CloseItem(h.itemOf(brave), false, false)
+			mustOK(t, err)
+			h.drain()
+			if len(h.pressed()) != 0 {
+				t.Fatalf("pressed %v while the monitor's window was raised", h.pressed())
+			}
+			// The main window has nothing open, so lowering it changes nothing.
+			mustOK(t, h.e.SetOverlay(false))
+			h.drain()
+			if len(h.pressed()) != 0 {
+				t.Fatalf("pressed %v as the main window was lowered", h.pressed())
+			}
+			mustOK(t, lower(h))
+			h.settle()
+			if got := h.pressed(); !slices.Equal(got, []platform.WindowID{brave}) {
+				t.Errorf("pressed %v, want Brave's window", got)
+			}
+			if h.e.overlay {
+				t.Error("Bench still counts as raised")
+			}
+		})
+	}
+}

@@ -749,9 +749,9 @@ func (f *Fake) ShowWebView(id string, view WebView, frame layout.Rect) error {
 
 // LoadWebView records a web view as made, hidden, at frame, loaded, and
 // kept running (see FakeWebView.Loaded and KeepRunning), and WebViewsMade
-// lists it. It does nothing for
-// a web view that exists. With SetWebPages and SetWebTitles, it sends the
-// events that ShowWebView sends for a new web view.
+// lists it. It does nothing for a web view that exists. With SetWebPages
+// and SetWebTitles, it sends the events that ShowWebView sends for a new
+// web view.
 func (f *Fake) LoadWebView(id string, view WebView, frame layout.Rect) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

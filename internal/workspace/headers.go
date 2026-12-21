@@ -60,27 +60,10 @@ func densityFor(setting string, class layout.SizeClass) string {
 	return config.DensityStandard
 }
 
-// densityLocked returns the density in use now in the main window.
-func (e *Engine) densityLocked() string {
-	return e.densityInLocked(nil)
-}
-
 // densityInLocked returns the density in use now in a window: the main
 // window, for nil, or a display's window, by its size class.
 func (e *Engine) densityInLocked(w *benchWin) string {
 	return densityFor(e.cfg.Settings.Density, e.sizeClassInLocked(w))
-}
-
-// titleBarLocked returns the density of Bench's title bar. In the app, the
-// window's native title bar, where the traffic lights sit, is made at
-// launch (WindowStart), and the title bar keeps the density it had then
-// until Bench opens again. Without one, as in the browser preview, it
-// follows the density in use.
-func (e *Engine) titleBarLocked() string {
-	if e.titleBar != "" {
-		return e.titleBar
-	}
-	return e.densityLocked()
 }
 
 // headerHeight returns how tall a pane header is in a density, in points.

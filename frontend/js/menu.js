@@ -1147,18 +1147,17 @@ export function renderTerminalMenu(entries, style) {
 
 // renderEntries returns the HTML of a menu's entries. An entry can have a
 // marker before its label, or the dot of a tab's colour (tabDot), and a
-// detail on a line below it. A status line
-// says why a window isn't ready, as a disabled line with its marker. An
-// entry that's one of a choice (checked, true or false) is ticked if it's
-// the one chosen. A checkbox (checkbox, with checked) is a setting that's
-// on or off on its own, such as a page's Keep Running in the Background,
-// ticked while it's on. A menu with a checkbox keeps a column for its tick
-// before every entry, as a Mac menu does, so that the labels line up
-// (ticks): the headings, notes, and submenu entries too. An entry with a
-// submenu, such as Move to Tab or a web page's Page, opens it (data-action
-// "menu-sub"), and is marked as expanded while submenu open is. With
-// parent, the entries are those of the submenu of the menu's entry at
-// parent: each runs as entry data-sub of it.
+// detail on a line below it. A status line says why a window isn't ready,
+// as a disabled line with its marker. An entry that's one of a choice
+// (checked, true or false) is ticked if it's the one chosen. A checkbox
+// (checkbox, with checked) is a setting that's on or off on its own, such
+// as a page's Keep Running in the Background, ticked while it's on. A menu
+// with a checkbox keeps a column for its tick before every entry, as a Mac
+// menu does, so that the labels line up (ticks): the headings, notes, and
+// submenu entries too. An entry with a submenu, such as Move to Tab or a
+// web page's Page, opens it (data-action "menu-sub"), and is marked as
+// expanded while submenu open is. With parent, the entries are those of the
+// submenu of the menu's entry at parent: each runs as entry data-sub of it.
 function renderEntries(entries, { open = null, parent = null } = {}) {
   const sub = parent != null;
   const prefix = sub ? 'menu-sub-' : 'menu-item-';

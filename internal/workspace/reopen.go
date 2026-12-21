@@ -184,8 +184,8 @@ func (e *Engine) knowsWindowOfLocked(bundleID string) bool {
 // Bench is opening the app for (see fillingLocked). It leaves their panes,
 // however empty, and the tabs' layouts as they are: only the user's own
 // actions change those. Config placeholders that never had a window stay
-// too, as the config's entries. It reports how many places it forgot.
-func (e *Engine) forgetPlacesLocked(bundleID string) int {
+// too, as the config's entries.
+func (e *Engine) forgetPlacesLocked(bundleID string) {
 	m := e.model
 	anchors := e.anchorsLocked()
 	current := false
@@ -202,14 +202,13 @@ func (e *Engine) forgetPlacesLocked(bundleID string) int {
 		}
 	}
 	if len(forgot) == 0 {
-		return 0
+		return
 	}
 	e.log.Info("forgetting places an app didn't fill", "app", bundleID, "items", forgot)
 	if current {
 		e.arrangeLocked(arrangeOpts{})
 	}
 	e.changed()
-	return len(forgot)
 }
 
 // anchorsLocked returns, for each tab, the App items without windows that

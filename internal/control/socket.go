@@ -185,7 +185,7 @@ type errorReply struct {
 	Error string `json:"error"`
 }
 
-// limited reads at most n bytes from r, then gives io.EOF.
+// limited reads at most n bytes from r, then gives an error.
 type limited struct {
 	r interface{ Read([]byte) (int, error) }
 	n int

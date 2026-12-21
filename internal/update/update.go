@@ -5,6 +5,7 @@
 package update
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -138,7 +139,7 @@ func Compare(a, b string) (int, error) {
 		return 0, ErrNotVersion
 	}
 	for i := range va.nums {
-		if c := cmpInt(va.nums[i], vb.nums[i]); c != 0 {
+		if c := cmp.Compare(va.nums[i], vb.nums[i]); c != 0 {
 			return c, nil
 		}
 	}
@@ -164,7 +165,7 @@ func comparePre(a, b []string) int {
 		var c int
 		switch {
 		case errA == nil && errB == nil:
-			c = cmpInt(na, nb)
+			c = cmp.Compare(na, nb)
 		case errA == nil:
 			c = -1
 		case errB == nil:
@@ -176,16 +177,5 @@ func comparePre(a, b []string) int {
 			return c
 		}
 	}
-	return cmpInt(len(a), len(b))
-}
-
-// cmpInt compares two numbers.
-func cmpInt(a, b int) int {
-	switch {
-	case a < b:
-		return -1
-	case a > b:
-		return 1
-	}
-	return 0
+	return cmp.Compare(len(a), len(b))
 }

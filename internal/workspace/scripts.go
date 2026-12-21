@@ -561,15 +561,3 @@ func (e *Engine) closeScriptSocket() {
 		s.server = nil
 	}
 }
-
-// scriptSocketPath returns the socket's path while it's there, or "", for
-// tests.
-func (e *Engine) scriptSocketPath() string {
-	s := &e.sock
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.server == nil {
-		return ""
-	}
-	return s.server.Path()
-}
