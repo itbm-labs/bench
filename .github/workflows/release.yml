@@ -294,7 +294,7 @@ jobs:
             echo "Bench needs macOS 14 (Sonoma) or later, on Apple silicon or Intel. To check your download, compare it with SHA256SUMS.txt: \`shasum -a 256 Bench.dmg\`."
             if [ "$UPDATES" = true ]; then
               echo
-              echo "Bench can install new versions itself: choose **Bench ▸ Check for Updates…**, or turn on **Check for a new version once a day** in Settings."
+              echo "Bench can install new versions itself: choose **Bench ▸ Check for Updates…**, or turn on **Check for new versions automatically** in Settings."
             fi
             if [ "$NOTARISED" != true ]; then
               echo

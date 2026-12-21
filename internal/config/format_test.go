@@ -20,6 +20,7 @@ func roundTripConfigs() map[string]*Config {
 		ShowOnTabShortcut:        false,
 		UnreadCounts:             false,
 		CheckForUpdates:          true,
+		UpdateInterval:           UpdateWeekly,
 		ConfirmQuitBusyTerminals: false,
 		ConfirmClose:             false,
 		CompactBelow:             1440.5,

@@ -71,6 +71,30 @@ const (
 	DensityCompact  = "compact"  // A shorter title bar, pane headers, tabs, and sub-tabs.
 )
 
+// Values for Settings.UpdateInterval: how often Bench looks for a new
+// version while check_for_updates is on.
+const (
+	UpdateHourly  = "hourly"
+	UpdateDaily   = "daily"
+	UpdateWeekly  = "weekly"
+	UpdateMonthly = "monthly"
+)
+
+// UpdateEvery returns how long Bench waits between two looks for a new
+// version with an update_interval value: an hour, a day, 7 days, or 30
+// days. Any other value, such as "" in an older file, is a day.
+func UpdateEvery(interval string) time.Duration {
+	switch interval {
+	case UpdateHourly:
+		return time.Hour
+	case UpdateWeekly:
+		return 7 * 24 * time.Hour
+	case UpdateMonthly:
+		return 30 * 24 * time.Hour
+	}
+	return 24 * time.Hour
+}
+
 // Values for Settings.CoveringWindows.
 const (
 	CoveringHide  = "hide"  // Hide what covers Bench as it comes forward (decision 68).
@@ -122,8 +146,12 @@ type Settings struct {
 	// their Dock icons, and the counts that pages put at the start of their
 	// titles.
 	UnreadCounts bool `toml:"unread_counts" json:"unreadCounts"`
-	// Look for a newer version of Bench on GitHub, at most once a day.
+	// Look for a newer version of Bench on GitHub, at most once in each
+	// update_interval.
 	CheckForUpdates bool `toml:"check_for_updates" json:"checkForUpdates"`
+	// hourly, daily, weekly, or monthly: how often Bench looks for a newer
+	// version while check_for_updates is on.
+	UpdateInterval string `toml:"update_interval" json:"updateInterval"`
 	// Ask before quitting Bench, or closing a terminal from its sub-tab, its
 	// own window, or Close Tab…, while a terminal is running something.
 	ConfirmQuitBusyTerminals bool `toml:"confirm_quit_busy_terminals" json:"confirmQuitBusyTerminals"`
@@ -477,7 +505,8 @@ type State struct {
 // UpdatesState is what Bench knows of its releases.
 type UpdatesState struct {
 	// Checked is when Bench last asked GitHub for its latest release,
-	// whether or not GitHub answered: Bench asks at most once a day.
+	// whether or not GitHub answered: Bench asks at most once in each
+	// update_interval.
 	Checked time.Time `json:"checked,omitzero"`
 	// Latest is the newest version GitHub named, such as "0.3.0", and URL
 	// its page, while it's newer than the version Bench was then.

@@ -10,8 +10,8 @@
 //
 // Sparkle's standard user driver shows its own windows: the new version
 // with its release notes, the download, and Install and Relaunch. Bench's
-// delegate takes over only the news of a version that a daily look finds
-// (Sparkle's gentle reminders), which goes to Go for the status bar's
+// delegate takes over only the news of a version that a scheduled look
+// finds (Sparkle's gentle reminders), which goes to Go for the status bar's
 // notice, so that Sparkle never interrupts with a window of its own. The
 // notice's Install… shows Sparkle's window for that version. The delegate
 // also cuts the release notes in that window to the versions newer than the
@@ -27,6 +27,9 @@ NS_ASSUME_NONNULL_BEGIN
 // SPUUpdater: the updater.
 @protocol BenchSparkleUpdater <NSObject>
 @property (nonatomic) BOOL automaticallyChecksForUpdates;
+// How long Sparkle waits between two scheduled looks, in seconds. Setting
+// it plans the next look again.
+@property (nonatomic) NSTimeInterval updateCheckInterval;
 // Whether checkForUpdates: does anything: not while Sparkle looks without
 // being asked, or for a few seconds after it starts.
 @property (nonatomic, readonly) BOOL canCheckForUpdates;
@@ -132,8 +135,8 @@ static NSUInteger benchNotesEnd(NSString *text, NSString *installed) {
 
 @implementation BenchUpdaterDelegate
 
-// check_for_updates decides whether Sparkle looks each day, so Sparkle
-// never asks. Info.plist's SUEnableAutomaticChecks says so too.
+// check_for_updates decides whether Sparkle looks on its schedule, and
+// update_interval how often, so Sparkle never asks. Info.plist's SUEnableAutomaticChecks says so too.
 - (BOOL)updaterShouldPromptForPermissionToCheckForUpdates:(id)updater {
 	(void)updater;
 	return NO;
@@ -166,7 +169,8 @@ static NSUInteger benchNotesEnd(NSString *text, NSString *installed) {
 	return YES;
 }
 
-// Bench, not Sparkle, shows the news of a version that a daily look found.
+// Bench, not Sparkle, shows the news of a version that a scheduled look
+// found.
 // Sparkle still shows what a look that the user asked for finds.
 - (BOOL)standardUserDriverShouldHandleShowingScheduledUpdate:(id)update andInImmediateFocus:(BOOL)immediateFocus {
 	(void)update;
@@ -232,7 +236,19 @@ int benchUpdaterAvailable(void) {
 	}
 }
 
-void benchUpdaterStart(int automatic) {
+// benchSparkleSchedule turns the updater's scheduled look on or off, and
+// sets how often it looks, changing only what differs: each change plans
+// the next look again. Main thread only.
+static void benchSparkleSchedule(id<BenchSparkleUpdater> updater, int automatic, double interval) {
+	if (interval > 0 && updater.updateCheckInterval != interval) {
+		updater.updateCheckInterval = interval;
+	}
+	if (updater.automaticallyChecksForUpdates != (automatic != 0)) {
+		updater.automaticallyChecksForUpdates = automatic != 0;
+	}
+}
+
+void benchUpdaterStart(int automatic, double interval) {
 	benchOnMain(^{
 		if (benchSparkle != nil) {
 			return;
@@ -252,10 +268,8 @@ void benchUpdaterStart(int automatic) {
 		benchSparkle = [(id<BenchSparkleController>)[controllerClass alloc] initWithStartingUpdater:NO updaterDelegate:benchSparkleDelegate userDriverDelegate:benchSparkleDelegate];
 		id<BenchSparkleUpdater> updater = benchSparkle.updater;
 		// Before Sparkle starts, so that it doesn't schedule a look that the
-		// setting doesn't allow.
-		if (updater.automaticallyChecksForUpdates != (automatic != 0)) {
-			updater.automaticallyChecksForUpdates = automatic != 0;
-		}
+		// settings don't allow.
+		benchSparkleSchedule(updater, automatic, interval);
 		// The updater, not the controller, so that a failure is logged, not
 		// shown in an alert at startup.
 		if (![updater startUpdater:&error]) {
@@ -264,13 +278,13 @@ void benchUpdaterStart(int automatic) {
 	});
 }
 
-void benchUpdaterSetAutomatic(int automatic) {
+void benchUpdaterSetAutomatic(int automatic, double interval) {
 	benchOnMain(^{
 		id<BenchSparkleUpdater> updater = benchSparkle.updater;
-		// Setting it, even to what it is, makes Sparkle plan its next look
-		// again.
-		if (updater != nil && updater.automaticallyChecksForUpdates != (automatic != 0)) {
-			updater.automaticallyChecksForUpdates = automatic != 0;
+		// Setting either, even to what it is, makes Sparkle plan its next
+		// look again.
+		if (updater != nil) {
+			benchSparkleSchedule(updater, automatic, interval);
 		}
 	});
 }

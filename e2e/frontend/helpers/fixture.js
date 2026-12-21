@@ -216,6 +216,7 @@ const DEFAULT_SETTINGS = {
   showOnTabShortcut: true,
   unreadCounts: true,
   checkForUpdates: false,
+  updateInterval: 'daily',
   confirmQuitBusyTerminals: true,
   confirmClose: true,
   compactBelow: 1800,

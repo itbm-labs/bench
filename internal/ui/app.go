@@ -155,7 +155,7 @@ type Options struct {
 type Updater interface {
 	workspace.Updater
 	// Start starts the updater, once the app has started. found hears of
-	// each newer version that its daily look finds, finished that it's
+	// each newer version that its scheduled look finds, finished that it's
 	// done with that version, and failed of what went wrong. They're
 	// called on a goroutine of the updater's, without blocking it for long.
 	Start(found func(version string), finished func(), failed func(err error))

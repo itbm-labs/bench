@@ -19,9 +19,10 @@ import (
 // keep_terminal_output off removes the output Bench kept, turning
 // agent_status off forgets what agents reported, and changed shortcuts are
 // registered again. What Settings previewed (PreviewSettings) is then the
-// setting. Turning check_for_updates on looks for a
-// new version, if Bench hasn't looked in the last day, and turning it off
-// takes the notice of one away (see updates.go).
+// setting. Turning check_for_updates on looks for a new version, if Bench
+// hasn't looked in the last update_interval, turning it off takes the
+// notice of one away, and a new update_interval takes effect at once (see
+// updates.go).
 func (e *Engine) SaveSettings(v SettingsView) error {
 	e.cfgMu.Lock()
 	defer e.cfgMu.Unlock()
@@ -139,6 +140,9 @@ func applySettings(s *config.Settings, v SettingsView) error {
 	}
 	if v.PaneHeaders != "" {
 		s.PaneHeaders = v.PaneHeaders
+	}
+	if v.UpdateInterval != "" {
+		s.UpdateInterval = v.UpdateInterval
 	}
 	s.FillScreen = v.FillScreen
 	s.ShowOnTabShortcut = v.ShowOnTabShortcut

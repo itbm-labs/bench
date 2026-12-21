@@ -162,6 +162,7 @@ func DefaultSettings() Settings {
 		ShowOnTabShortcut:        true,
 		UnreadCounts:             true,
 		CheckForUpdates:          false,
+		UpdateInterval:           UpdateDaily,
 		ConfirmQuitBusyTerminals: true,
 		ConfirmClose:             true,
 		CompactBelow:             DefaultCompactBelow,

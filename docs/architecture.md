@@ -2546,7 +2546,8 @@ Decisions 11 to 14 and 19 come from running Bench on a real Mac, in the
       `Updater` loads `Sparkle.framework` at run time with `NSBundle`,
       without linking it, so a build without it runs as before. It's the
       engine's `Options.Updater`, and the shell starts it once the app
-      has started. The setting turns Sparkle's daily look on and off
+      has started. The setting turns Sparkle's scheduled look on and off,
+      and `update_interval` sets Sparkle's `updateCheckInterval`
       (`Updater.SetAutomatic`); `Info.plist`'s `SUEnableAutomaticChecks`
       is false and the delegate says no, so Sparkle never asks the user
       itself. Sparkle reads the appcast that the release workflow adds to
@@ -2554,7 +2555,7 @@ Decisions 11 to 14 and 19 come from running Bench on a real Mac, in the
       the update key (EdDSA): `SURequireSignedFeed` and
       `SUVerifyUpdateBeforeExtraction` make it refuse anything else. The
       delegate takes Sparkle's gentle reminders: a newer version that a
-      daily look finds goes to the engine (`FoundUpdate`), which shows a
+      scheduled look finds goes to the engine (`FoundUpdate`), which shows a
       notice with **Install…** (`InstallUpdate`), which shows Sparkle's
       window for it. The notice has no **Dismiss**: Sparkle doesn't look
       again until the user answers in its window, with **Install
@@ -2570,7 +2571,7 @@ Decisions 11 to 14 and 19 come from running Bench on a real Mac, in the
       `installsUpdates` has Settings say that Bench installs new versions. Sparkle installs as
       Bench quits, through Bench's usual quit, which asks about busy
       terminals first, and opens the new version. Without Sparkle, at
-      most once a day, `update.Latest` asks GitHub's API for the latest
+      most once in each `update_interval`, `update.Latest` asks GitHub's API for the latest
       release (`Options.LatestRelease`, which the browser preview leaves
       out), and if it's newer than Bench, a notice says so, with
       **Download**, which opens the release's page, and **Dismiss**

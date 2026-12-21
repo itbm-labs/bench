@@ -5,15 +5,18 @@ import (
 	"errors"
 	"time"
 
+	"github.com/itbm/bench/internal/config"
 	"github.com/itbm/bench/internal/update"
 )
 
 // This file looks for a newer version of Bench while the check_for_updates
-// setting is on, which it's not unless the user turns it on.
+// setting is on, which it's not unless the user turns it on. The
+// update_interval setting says how often: every hour, day, week, or month.
 //
 // In a Bench.app that has an updater (Options.Updater, which is Sparkle),
-// the updater looks, at most once a day, in the appcast of the latest
-// release. Bench turns its daily look on and off with the setting. When it
+// the updater looks, at most once in each interval, in the appcast of the
+// latest release. Bench turns its scheduled look on and off with the
+// setting, and gives it the interval. When it
 // finds a newer version, a notice says so, with Install…, which shows the
 // updater's window for it. There, the user installs the new version, skips
 // it, or puts it off until the updater's next look. The notice has no
@@ -23,7 +26,7 @@ import (
 // the updater to look at once, with or without the setting.
 //
 // Without an updater, Bench asks GitHub for the latest release itself
-// (Options.LatestRelease), at most once a day, and the notice has
+// (Options.LatestRelease), at most once in each interval, and the notice has
 // Download, which opens the release's page in the browser, and Dismiss,
 // after which Bench doesn't announce that version again. It downloads and
 // installs nothing itself, and Check for Updates… opens the latest
@@ -36,9 +39,10 @@ import (
 // return at once, and the engine calls them without its lock. It tells the
 // engine what it finds with FoundUpdate and UpdateFinished.
 type Updater interface {
-	// SetAutomatic turns the updater's daily look for a new version on or
-	// off. The updater keeps when it last looked.
-	SetAutomatic(on bool)
+	// SetAutomatic turns the updater's scheduled look for a new version on
+	// or off, and sets how long it waits between two looks. The updater
+	// keeps when it last looked.
+	SetAutomatic(on bool, every time.Duration)
 	// Check looks for a new version now, and shows the updater's window
 	// with what it finds: a new version, to install, or that Bench is up
 	// to date. If the updater has found a new version already, it shows
@@ -49,9 +53,6 @@ type Updater interface {
 // errNoUpdater is InstallUpdate's error in a Bench that has no updater.
 var errNoUpdater = errors.New("This build of Bench can't install updates. Download the new version from GitHub.")
 
-// updateEvery is how often Bench looks for a newer version.
-const updateEvery = 24 * time.Hour
-
 // updateWait is how long Bench waits for GitHub to answer.
 const updateWait = 30 * time.Second
 
@@ -60,9 +61,9 @@ const sourceUpdates = "updates"
 
 // scheduleUpdateCheckLocked looks for a newer version once that's due,
 // while check_for_updates is on: at once if Bench hasn't looked in the last
-// day, or else a day after it last did. With the setting off, it stops
-// looking, and the notice goes. With an updater, it turns the updater's
-// daily look on or off instead.
+// update_interval, or else that long after it last did. With the setting
+// off, it stops looking, and the notice goes. With an updater, it turns the
+// updater's scheduled look on or off, with the interval, instead.
 func (e *Engine) scheduleUpdateCheckLocked() {
 	if e.updateTimer != nil {
 		e.updateTimer.Stop()
@@ -73,17 +74,18 @@ func (e *Engine) scheduleUpdateCheckLocked() {
 		return
 	}
 	if u := e.opts.Updater; u != nil {
-		// The updater looks once a day itself, and only Bench's setting
-		// says whether it may.
-		on := e.cfg.Settings.CheckForUpdates
-		e.later(func() { u.SetAutomatic(on) })
+		// The updater looks on its own schedule, and only Bench's settings
+		// say whether it may, and how often.
+		on, every := e.cfg.Settings.CheckForUpdates, config.UpdateEvery(e.cfg.Settings.UpdateInterval)
+		e.later(func() { u.SetAutomatic(on, every) })
 		return
 	}
 	if !e.cfg.Settings.CheckForUpdates || e.opts.LatestRelease == nil {
 		return
 	}
 	// A clock set back since doesn't put the next look off for longer.
-	wait := min(max(e.updates.Checked.Add(updateEvery).Sub(e.clk.Now()), 0), updateEvery)
+	every := config.UpdateEvery(e.cfg.Settings.UpdateInterval)
+	wait := min(max(e.updates.Checked.Add(every).Sub(e.clk.Now()), 0), every)
 	e.updateTimer = e.after(wait, func() {
 		e.updateTimer = nil
 		e.checkUpdatesLocked()
@@ -91,9 +93,9 @@ func (e *Engine) scheduleUpdateCheckLocked() {
 }
 
 // checkUpdatesLocked asks GitHub for the latest release, on a goroutine of
-// its own, as it waits for the network, and looks again a day later. A
-// look that fails counts, so that Bench asks at most once a day; it's only
-// logged.
+// its own, as it waits for the network, and looks again an update_interval
+// later. A look that fails counts, so that Bench asks at most once in each
+// interval; it's only logged.
 func (e *Engine) checkUpdatesLocked() {
 	e.updates.Checked = e.clk.Now()
 	e.scheduleLazySaveLocked()
@@ -187,8 +189,8 @@ func (e *Engine) DismissUpdate() error {
 	return nil
 }
 
-// FoundUpdate is the updater's news of a newer version, which its daily
-// look found: the notice says so.
+// FoundUpdate is the updater's news of a newer version, which its
+// scheduled look found: the notice says so.
 func (e *Engine) FoundUpdate(version string) {
 	e.lock()
 	defer e.unlock()
