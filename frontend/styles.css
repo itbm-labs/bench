@@ -623,7 +623,11 @@ body.resizing-column, body.resizing-column * { cursor: row-resize !important; -w
    sub-tab, and on the others under the pointer or with the keyboard focus.
    Hidden, it takes no clicks. --cross-bg is what's behind it. */
 .tab { position: relative; --cross-bg: var(--bg-chrome); }
-.cross-slot { flex: 0 0 var(--cross); }
+/* The slot has a width as well as a flex basis: WebKit leaves an empty
+   flex item's basis out of the tab's own width, which then cuts the tab's
+   name short to make room for it, so that, with no shortcut to show, a
+   tab reads "C…" (Safari 17 and 18, and so the app's web view). */
+.cross-slot { flex: 0 0 var(--cross); width: var(--cross); }
 .subtab { position: relative; --cross-bg: var(--subtab-bg); }
 /* A sub-tab's slot is under its ×, which is 4 pt from its end, in its
    padding: so the room it takes is 22 pt, with the gap before it. */
