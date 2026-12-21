@@ -165,9 +165,9 @@ download with `shasum -a 256 Bench.dmg`.
 
 ### Update Bench
 
-Choose **Bench ▸ Check for Updates…**, or turn on **Check for a new
-version once a day** in Settings to have Bench tell you when there's a new
-one. Releases that include Sparkle download and install the new version for
+Choose **Bench ▸ Check for Updates…**, or turn on **Check for new
+versions automatically** in Settings to have Bench tell you when there's a
+new one, every hour, day, week, or month. Releases that include Sparkle download and install the new version for
 you; their release notes say so. With an older release, download the new
 version and replace Bench in Applications.
 
@@ -227,9 +227,10 @@ analytics, or tracking. Its network traffic comes from the web pages you
 add to it; from the icons of those pages, which Bench fetches itself,
 from wherever the page says they are, or from `/favicon.ico` on the
 page's site, without your sign-ins; and, only
-if you turn on **Check for a new version once a day** in Settings, which
+if you turn on **Check for new versions automatically** in Settings, which
 is off until you do, or choose **Check for Updates…**, from asking GitHub
-for Bench's latest release, at most once a day, and downloading it when
+for Bench's latest release, at most as often as you choose there (once a
+day by default), and downloading it when
 you install it. A release that updates itself sends Bench's version with
 that request, and, as a browser does, the cookies that GitHub gave it.
 Other releases send only Bench's version. If you add VS Code for the Web,

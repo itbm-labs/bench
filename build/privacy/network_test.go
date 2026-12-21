@@ -141,7 +141,7 @@ var allowed = []struct {
 }{
 	{"internal/update/update.go", []string{"http.Client", "http.NewRequestWithContext"},
 		"Asks api.github.com for Bench's latest release, so that a notice can say when a newer version is out. " +
-			"Only a Bench without Sparkle asks, at most once a day, and only with check_for_updates on (decision 48)."},
+			"Only a Bench without Sparkle asks, at most once in each update_interval, and only with check_for_updates on (decision 48)."},
 	{"internal/ui/app.go", []string{"http.DefaultClient"},
 		"Gives update.Latest Go's default client, for the look for a new version above. The browser preview never looks (decision 48)."},
 	{"internal/icons/page.go", []string{"http.Client", "http.NewRequestWithContext"},

@@ -73,7 +73,7 @@ func TestInfoPlist(t *testing.T) {
 	// Sparkle, which installs new versions, reads its settings from these
 	// keys. It looks for them in the appcast that the release workflow adds
 	// to each release, at GitHub's address for the latest release's files.
-	// check_for_updates in config.toml decides whether it looks each day, so
+	// check_for_updates in config.toml decides whether it looks, so
 	// it mustn't ask the user itself, and it mustn't install a new version
 	// without the status bar's notice. It refuses an appcast or an update
 	// that the update key didn't sign, and checks an update's signature

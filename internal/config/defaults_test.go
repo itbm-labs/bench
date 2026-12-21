@@ -178,6 +178,7 @@ func TestDefaultValues(t *testing.T) {
 		{"show_on_tab_shortcut", s.ShowOnTabShortcut, true},
 		{"unread_counts", s.UnreadCounts, true},
 		{"check_for_updates", s.CheckForUpdates, false},
+		{"update_interval", s.UpdateInterval, "daily"},
 		{"confirm_quit_busy_terminals", s.ConfirmQuitBusyTerminals, true},
 		{"confirm_close", s.ConfirmClose, true},
 		{"compact_below", s.CompactBelow, 1280.0},
@@ -278,6 +279,24 @@ func TestPresetShapesMatchLayout(t *testing.T) {
 		}
 		if shape.children != len(p.DefaultSizes) {
 			t.Errorf("preset %q: validation says %d sizes, layout's defaults have %d", p.ID, shape.children, len(p.DefaultSizes))
+		}
+	}
+}
+
+func TestUpdateEvery(t *testing.T) {
+	for _, c := range []struct {
+		interval string
+		want     time.Duration
+	}{
+		{UpdateHourly, time.Hour},
+		{UpdateDaily, 24 * time.Hour},
+		{UpdateWeekly, 7 * 24 * time.Hour},
+		{UpdateMonthly, 30 * 24 * time.Hour},
+		{"", 24 * time.Hour},
+		{"yearly", 24 * time.Hour},
+	} {
+		if got := UpdateEvery(c.interval); got != c.want {
+			t.Errorf("UpdateEvery(%q) = %v, want %v", c.interval, got, c.want)
 		}
 	}
 }

@@ -84,6 +84,15 @@ const MENU_BAR = [
   { id: 'hidden', label: 'Hidden' },
 ];
 
+// UPDATE_INTERVAL is how often Bench looks for a new version, while
+// check_for_updates is on: the update_interval setting.
+const UPDATE_INTERVAL = [
+  { id: 'hourly', label: 'Every hour' },
+  { id: 'daily', label: 'Every day' },
+  { id: 'weekly', label: 'Every week' },
+  { id: 'monthly', label: 'Every month' },
+];
+
 // GAPS are the spaces between panes that Settings offers, in points: the
 // gap setting. A gap of 0 would leave no room to grab the dividers.
 const GAPS = [8, 4, 2];
@@ -539,7 +548,7 @@ function loginNote(view) {
     + '<div class="toggle-note-actions"><button type="button" class="btn small" data-action="open-login-items" data-key="settings-login-items">Open Login Items</button></div>';
 }
 
-// updatesHelp says what Check for a new version once a day does: with an
+// updatesHelp says what Check for new versions automatically does: with an
 // updater (Sparkle, in a Bench.app that has it), Bench offers to install a
 // new version; without one, it links to the download.
 function updatesHelp(view) {
@@ -566,14 +575,23 @@ function menuBarHelp(view, choice, unread) {
   }
 }
 
+// intervalHelp says how often Bench looks for a new version with a
+// choice, or that it doesn't look while the tick box above is off.
+function intervalHelp(on, chosen) {
+  if (!on) return 'Turn on Check for new versions automatically to choose how often Bench looks.';
+  const every = { hourly: 'an hour', weekly: 'a week', monthly: 'a month' }[chosen] || 'a day';
+  return 'Bench looks when it opens, and then at most once ' + every + '.';
+}
+
 // choice returns the HTML of one of the dialog's choices: its label, a
 // button for each value, which a screen reader finds as a radio group, and
-// a line of help, such as what the menu bar item shows.
-function choice(name, label, values, chosen, help) {
+// a line of help, such as what the menu bar item shows. A disabled choice
+// shows its value, dimmed, and can't be changed.
+function choice(name, label, values, chosen, help, disabled) {
   const id = name.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
   const seg = values.map((c) =>
     '<button type="button" data-action="setting-choice" data-choice="' + name + '" data-value="' + esc(c.id) + '" data-key="' + id + '-' + esc(c.id) + '"'
-    + radioState(chosen === c.id) + '>' + esc(c.label) + '</button>').join('');
+    + radioState(chosen === c.id) + (disabled ? ' disabled' : '') + '>' + esc(c.label) + '</button>').join('');
   return '<div class="settings-choice"><span class="settings-label" id="' + id + '-label">' + esc(label) + '</span>'
     + '<div class="seg" role="radiogroup" aria-labelledby="' + id + '-label" aria-describedby="' + id + '-help">' + seg + '</div>'
     + '<p class="settings-help" id="' + id + '-help" aria-live="polite">' + esc(help) + '</p></div>';
@@ -699,14 +717,17 @@ function sectionBody(view, d, id) {
   switch (id) {
     case 'general': {
       const menuBar = MENU_BAR.some((c) => c.id === d.settings.menuBar) ? d.settings.menuBar : 'name';
+      const interval = UPDATE_INTERVAL.some((c) => c.id === d.settings.updateInterval) ? d.settings.updateInterval : 'daily';
+      const updates = Boolean(d.settings.checkForUpdates);
       return '<div class="toggles"><div>'
         + toggle(['openAtLogin', 'Open Bench at login', d.openAtLogin, view.loginApproval ? 'login-approval-note' : '']) + loginNote(view) + '</div>'
         + toggle(['fillScreen', 'Open Bench filling the screen', Boolean(d.settings.fillScreen)])
         + toggle(['showOnTabShortcut', 'Bring back a hidden Bench with tab shortcuts', Boolean(d.settings.showOnTabShortcut)]) + '<div>'
         + toggle(['unreadCounts', 'Show unread counts on tabs and sub-tabs', d.settings.unreadCounts !== false, 'unread-help'])
         + '<p class="settings-help toggle-help" id="unread-help">' + esc('Bench reads the badges on apps\' Dock icons, with Accessibility permission, and the counts at the start of web pages\' titles, such as (3). A badge without a number shows as a dot.') + '</p></div><div>'
-        + toggle(['checkForUpdates', 'Check for a new version once a day', Boolean(d.settings.checkForUpdates), 'updates-help'])
-        + '<p class="settings-help toggle-help" id="updates-help">' + esc(updatesHelp(view)) + '</p></div><div>'
+        + toggle(['checkForUpdates', 'Check for new versions automatically', updates, 'updates-help'])
+        + '<p class="settings-help toggle-help" id="updates-help">' + esc(updatesHelp(view)) + '</p>'
+        + '<div class="toggle-choice">' + choice('updateInterval', 'How often', UPDATE_INTERVAL, interval, intervalHelp(updates, interval), !updates) + '</div></div><div>'
         + toggle(['confirmQuitBusyTerminals', 'Ask before quitting while a terminal is running something', Boolean(d.settings.confirmQuitBusyTerminals), 'confirm-quit-help'])
         + '<p class="settings-help toggle-help" id="confirm-quit-help">' + esc('Also before closing a terminal that\'s running something, from its sub-tab, its own window, or Close tab. Quitting or closing ends what it runs.') + '</p></div><div>'
         + toggle(['confirmClose', 'Ask before closing a tab\'s windows', Boolean(d.settings.confirmClose), 'confirm-close-help'])

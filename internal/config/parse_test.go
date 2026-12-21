@@ -62,7 +62,13 @@ menu_bar = "icon"
 	if s.CheckForUpdates {
 		t.Error("check_for_updates = true, want false: Bench checks for updates only if the user asks")
 	}
-	cfg = mustParse(t, "[settings]\ncheck_for_updates = true\n"+oneTab)
+	if s.UpdateInterval != UpdateDaily {
+		t.Errorf("update_interval %q, want daily", s.UpdateInterval)
+	}
+	cfg = mustParse(t, "[settings]\ncheck_for_updates = true\nupdate_interval = \"monthly\"\n"+oneTab)
+	if cfg.Settings.UpdateInterval != UpdateMonthly {
+		t.Errorf("update_interval %q, want monthly", cfg.Settings.UpdateInterval)
+	}
 	if !cfg.Settings.CheckForUpdates || !cfg.Settings.FillScreen {
 		t.Errorf("check_for_updates %v, fill_screen %v; want true, true", cfg.Settings.CheckForUpdates, cfg.Settings.FillScreen)
 	}

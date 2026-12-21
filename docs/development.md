@@ -879,7 +879,9 @@ How it works:
   person who skipped versions sees all the changes since their version
   (`internal/mac/updater_darwin.m`). It signs the appcast too. Sparkle refuses an appcast or an update that the key didn't
   sign (`SURequireSignedFeed` and `SUVerifyUpdateBeforeExtraction`).
-- `check_for_updates` turns Sparkle's daily look on and off. Sparkle never
+- `check_for_updates` turns Sparkle's scheduled look on and off, and
+  `update_interval` sets how often it looks (Sparkle's
+  `updateCheckInterval`). Sparkle never
   asks the user itself, and doesn't offer to install updates without
   asking (`SUAllowsAutomaticUpdates`). A version that it finds becomes the
   status bar's notice, with **Install…**, which shows Sparkle's window.
@@ -2176,7 +2178,7 @@ through these before each release, and after changes to `internal/mac`,
 - [ ] In a `Bench.app` without Sparkle (`make app`, with no
       `SPARKLE_PUBLIC_KEY`), **Bench ▸ Check for Updates…** opens
       `https://github.com/itbm/bench/releases/latest` in the default
-      browser, with **Check for a new version once a day** off, and Bench
+      browser, with **Check for new versions automatically** off, and Bench
       makes no request of its own (Little Snitch or `nettop -p bench`
       shows none). Turn the setting on in a build older than the latest
       release (`make app VERSION=0.0.1`): within a few seconds the status
@@ -2184,7 +2186,7 @@ through these before each release, and after changes to `internal/mac`,
       Bench in Applications.", with **Download**, which opens the
       release's page, and **Dismiss**, after which reopening Bench doesn't
       show it again. Quit and reopen: Bench
-      doesn't ask GitHub again within the day (`state.json`'s `updates`
+      doesn't ask GitHub again within the interval that **How often** sets (`state.json`'s `updates`
       has `checked`). Offline, the log has one warning and no notice.
 - [ ] Updates with Sparkle, in the release before the one you're making
       and signed as releases are: install it in Applications, choose
@@ -2192,9 +2194,11 @@ through these before each release, and after changes to `internal/mac`,
       published. Bench quits, the new version opens, and Accessibility
       permission still applies if both are signed with the same Developer
       ID. Sparkle's window has no **Automatically download and install
-      updates** tick box. Turn **Check for a new version once a day** on
+      updates** tick box. Turn **Check for new versions automatically** on
       and off: Sparkle never asks about it itself (`defaults read
       io.github.itbm.bench SUEnableAutomaticChecks` follows the setting).
+      Choose **Every hour** in **How often**: `defaults read
+      io.github.itbm.bench SUScheduledCheckInterval` is 3600.
 - [ ] The welcome guide's set-up: move `~/Library/Application
       Support/Bench` aside and open `Bench.app`. Continue: **Choose a
       starting set-up** lists only tabs of apps this Mac has, such as

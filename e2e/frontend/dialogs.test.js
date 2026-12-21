@@ -648,7 +648,7 @@ test('Settings shows the settings for every tab, and saves them with Open at log
   assert.deepEqual(groups, [
     ['General', 'Open Bench at login', 'Open Bench filling the screen', 'Bring back a hidden Bench with tab shortcuts',
       'Show unread counts on tabs and sub-tabs',
-      'Check for a new version once a day', 'Ask before quitting while a terminal is running something', 'Ask before closing a tab\'s windows'],
+      'Check for new versions automatically', 'Ask before quitting while a terminal is running something', 'Ask before closing a tab\'s windows'],
     ['Appearance', 'Show status bar', 'Hide the sub-tab row when a pane holds one app window'],
     ['Windows', 'Open apps that aren\'t running', 'Hide windows that belong to other tabs',
       'Also hide apps that aren\'t in any tab', 'Show live previews of windows (needs Screen Recording)', 'Drag windows onto Bench to add them'],
@@ -696,8 +696,18 @@ test('Settings shows the settings for every tab, and saves them with Open at log
   await page.click('[data-setting="openAtLogin"]');
   await page.click('[data-setting="fillScreen"]');
   await page.click('[data-setting="showOnTabShortcut"]');
-  // Bench looks for a new version only once this is on.
+  // Bench looks for a new version only once this is on. How often it
+  // looks can't be chosen until then.
+  const interval = () => page.$$eval('[data-choice="updateInterval"]', (els) => els.map((el) => [el.textContent, el.getAttribute('aria-checked'), el.disabled]));
+  assert.deepEqual(await interval(), [['Every hour', 'false', true], ['Every day', 'true', true], ['Every week', 'false', true], ['Every month', 'false', true]]);
+  assert.equal(await page.textContent('#update-interval-label'), 'How often');
+  assert.match(await page.textContent('#update-interval-help'), /Turn on Check for new versions automatically/);
   await page.click('[data-setting="checkForUpdates"]');
+  assert.deepEqual(await interval(), [['Every hour', 'false', false], ['Every day', 'true', false], ['Every week', 'false', false], ['Every month', 'false', false]]);
+  assert.equal(await page.textContent('#update-interval-help'), 'Bench looks when it opens, and then at most once a day.');
+  await page.click('[data-key="update-interval-weekly"]');
+  assert.equal(await page.getAttribute('[data-key="update-interval-weekly"]', 'aria-checked'), 'true');
+  assert.equal(await page.textContent('#update-interval-help'), 'Bench looks when it opens, and then at most once a week.');
   await page.click('[data-setting="confirmQuitBusyTerminals"]');
   await page.click('[data-setting="confirmClose"]');
   await showSection(page, 'terminals');
@@ -715,6 +725,7 @@ test('Settings shows the settings for every tab, and saves them with Open at log
     showOnTabShortcut: false,
     unreadCounts: true,
     checkForUpdates: true,
+    updateInterval: 'weekly',
     confirmQuitBusyTerminals: false,
     confirmClose: false,
     compactBelow: 1600,
@@ -759,8 +770,8 @@ test('Settings chooses what the menu bar item shows, and says how to bring Bench
   const choices = () => page.$$eval('[data-choice="menuBar"]', (els) => els.map((el) => [el.textContent, el.getAttribute('aria-checked')]));
   assert.equal(await page.textContent('#menu-bar-label'), 'Menu bar item');
   assert.deepEqual(await choices(), [['Icon and tab name', 'true'], ['Icon only', 'false'], ['Hidden', 'false']]);
-  assert.equal(await page.getAttribute('.settings-choice .seg', 'aria-labelledby'), 'menu-bar-label');
-  assert.equal(await page.getAttribute('.settings-choice .seg', 'aria-describedby'), 'menu-bar-help');
+  assert.equal(await page.getAttribute('.settings-choice .seg:has([data-choice="menuBar"])', 'aria-labelledby'), 'menu-bar-label');
+  assert.equal(await page.getAttribute('.settings-choice .seg:has([data-choice="menuBar"])', 'aria-describedby'), 'menu-bar-help');
   assert.equal(await page.textContent('#menu-bar-help'),
     'Bench\'s icon, with up to 16 characters of the current tab\'s name and the number of unread messages in all your tabs. '
     + 'Click it for your tabs, Jump to…, and Settings.');

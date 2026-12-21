@@ -15,6 +15,7 @@ import (
 	"errors"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // Updater installs new versions of Bench with Sparkle, which make app puts
@@ -22,10 +23,12 @@ import (
 // docs/development.md#updates). It implements workspace.Updater. Make it
 // with NewUpdater; there's one per process. Its methods are safe for
 // concurrent use and return at once: Sparkle runs on the main thread.
+// Sparkle looks once a day until SetAutomatic says otherwise.
 type Updater struct {
 	mu       sync.Mutex
 	started  bool
-	on       bool // Whether Sparkle may look each day.
+	on       bool          // Whether Sparkle may look on its schedule.
+	every    time.Duration // How long Sparkle waits between two looks.
 	found    func(version string)
 	finished func()
 	failed   func(err error)
@@ -48,11 +51,11 @@ func NewUpdater() *Updater {
 	if C.benchUpdaterAvailable() == 0 {
 		return nil
 	}
-	return &Updater{}
+	return &Updater{every: 24 * time.Hour}
 }
 
 // Start loads and starts Sparkle, once the app is running. found hears of
-// each newer version that a daily look finds, finished that Sparkle is done
+// each newer version that a scheduled look finds, finished that Sparkle is done
 // with it, and failed of what went wrong, such as a look that failed. They
 // may be called on any goroutine, and must not block.
 func (u *Updater) Start(found func(version string), finished func(), failed func(err error)) {
@@ -70,24 +73,25 @@ func (u *Updater) Start(found func(version string), finished func(), failed func
 		}
 	}()
 	theUpdater.Store(u)
-	C.benchUpdaterStart(cBool(u.on))
+	C.benchUpdaterStart(cBool(u.on), C.double(u.every.Seconds()))
 }
 
-// SetAutomatic turns Sparkle's daily look for a new version on or off.
-// Before Start, Start applies it.
-func (u *Updater) SetAutomatic(on bool) {
+// SetAutomatic turns Sparkle's scheduled look for a new version on or off,
+// and sets how long Sparkle waits between two looks. Before Start, Start
+// applies it.
+func (u *Updater) SetAutomatic(on bool, every time.Duration) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	u.on = on
+	u.on, u.every = on, every
 	if u.started {
-		C.benchUpdaterSetAutomatic(cBool(on))
+		C.benchUpdaterSetAutomatic(cBool(on), C.double(every.Seconds()))
 	}
 }
 
 // Check looks for a new version now, and shows Sparkle's window with what
 // it finds. If Sparkle has found one already, it shows that one. While
 // Sparkle is busy, as it is for a few seconds after it starts and while it
-// makes its daily look, Check waits for it, for up to 30 seconds.
+// makes its scheduled look, Check waits for it, for up to 30 seconds.
 func (u *Updater) Check() {
 	u.mu.Lock()
 	defer u.mu.Unlock()

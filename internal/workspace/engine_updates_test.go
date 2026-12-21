@@ -9,8 +9,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/itbm/bench/internal/config"
 	"github.com/itbm/bench/internal/update"
 )
+
+// updateEvery is how often Bench looks for a newer version by default,
+// with update_interval = "daily".
+const updateEvery = 24 * time.Hour
 
 // fakeReleases stands for GitHub's latest release, counting the looks.
 type fakeReleases struct {
@@ -199,13 +204,22 @@ func TestNoUpdateNotice(t *testing.T) {
 type fakeUpdater struct {
 	mu        sync.Mutex
 	automatic []bool
+	every     []time.Duration
 	checks    int
 }
 
-func (f *fakeUpdater) SetAutomatic(on bool) {
+func (f *fakeUpdater) SetAutomatic(on bool, every time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.automatic = append(f.automatic, on)
+	f.every = append(f.every, every)
+}
+
+// intervals returns the intervals Bench gave the updater, in order.
+func (f *fakeUpdater) intervals() []time.Duration {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.every)
 }
 
 func (f *fakeUpdater) Check() {
@@ -234,7 +248,7 @@ func updaterHarness(t *testing.T, on bool, u *fakeUpdater, releases *fakeRelease
 }
 
 // TestUpdaterFollowsTheSetting checks that, with an updater, Bench turns
-// the updater's daily look on and off with check_for_updates, and doesn't
+// the updater's scheduled look on and off with check_for_updates, and doesn't
 // ask GitHub itself.
 func TestUpdaterFollowsTheSetting(t *testing.T) {
 	u := &fakeUpdater{}
@@ -269,6 +283,61 @@ func TestUpdaterFollowsTheSetting(t *testing.T) {
 	if got, _ := u.state(); len(got) != 0 {
 		t.Errorf("a headless engine gave the updater %v, want nothing", got)
 	}
+}
+
+// TestUpdaterFollowsTheInterval checks that, with an updater, Bench gives
+// it update_interval's time between looks, at startup and when Settings
+// changes it.
+func TestUpdaterFollowsTheInterval(t *testing.T) {
+	u := &fakeUpdater{}
+	h := updaterHarness(t, true, u, &fakeReleases{})
+	s := h.view().Settings
+	if s.UpdateInterval != config.UpdateDaily {
+		t.Errorf("the view's updateInterval %q, want daily", s.UpdateInterval)
+	}
+	s.UpdateInterval = config.UpdateWeekly
+	mustOK(t, h.e.SaveSettings(s))
+	s.UpdateInterval = config.UpdateHourly
+	mustOK(t, h.e.SaveSettings(s))
+	time.Sleep(20 * time.Millisecond)
+	want := []time.Duration{updateEvery, 7 * updateEvery, time.Hour}
+	if got := u.intervals(); !slices.Equal(got, want) {
+		t.Errorf("the updater's intervals %v, want %v", got, want)
+	}
+	if got := savedConfig(t, h).Settings.UpdateInterval; got != config.UpdateHourly {
+		t.Errorf("config.toml's update_interval %q, want hourly", got)
+	}
+	s.UpdateInterval = "yearly"
+	if err := h.e.SaveSettings(s); err == nil {
+		t.Error("Settings saved update_interval = \"yearly\", want an error")
+	}
+}
+
+// TestCheckForUpdatesWeekly checks that, with update_interval = "weekly",
+// Bench without an updater looks as it starts and then once a week, and
+// that a shorter interval from Settings brings the next look forward.
+func TestCheckForUpdatesWeekly(t *testing.T) {
+	releases := &fakeReleases{r: update.Release{Version: "0.3.0", URL: releasePage}}
+	cfg := strings.Replace(updatesConfig(t, true), `update_interval = "daily"`, `update_interval = "weekly"`, 1)
+	h := newHarness(t, setup{config: cfg, options: func(o *Options) {
+		o.Version = "0.2.0"
+		o.LatestRelease = releases.latest
+	}})
+	waitFor(t, func() bool { return releases.count() == 1 }, "the look at startup")
+	h.clk.Advance(2 * updateEvery)
+	time.Sleep(20 * time.Millisecond)
+	if n := releases.count(); n != 1 {
+		t.Errorf("looked %d times within a week, want once", n)
+	}
+	h.clk.Advance(5*updateEvery + time.Minute)
+	waitFor(t, func() bool { return releases.count() == 2 }, "the next week's look")
+
+	// Hourly, the next look is an hour after the last.
+	s := h.view().Settings
+	s.UpdateInterval = config.UpdateHourly
+	mustOK(t, h.e.SaveSettings(s))
+	h.clk.Advance(time.Hour)
+	waitFor(t, func() bool { return releases.count() == 3 }, "the look an hour later")
 }
 
 // TestUpdaterNotice checks the notice of the version the updater found,

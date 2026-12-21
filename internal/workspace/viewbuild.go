@@ -343,6 +343,7 @@ func settingsView(e *Engine) SettingsView {
 		ShowOnTabShortcut:        s.ShowOnTabShortcut,
 		UnreadCounts:             s.UnreadCounts,
 		CheckForUpdates:          s.CheckForUpdates,
+		UpdateInterval:           s.UpdateInterval,
 		ConfirmQuitBusyTerminals: s.ConfirmQuitBusyTerminals,
 		ConfirmClose:             s.ConfirmClose,
 		CompactBelow:             s.CompactBelow,

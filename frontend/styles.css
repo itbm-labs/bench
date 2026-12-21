@@ -267,6 +267,11 @@ kbd { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); 
   background: var(--bg-control-on); color: var(--text-strong); box-shadow: inset 0 0 0 1px var(--line-control);
 }
 .seg button:active { background: var(--bg-pressed); }
+/* A choice that doesn't apply now, such as how often to look for new
+   versions while Bench doesn't look: its value shows, dimmed. */
+.seg button[disabled] { color: var(--text-faint); opacity: 0.6; }
+.seg button[disabled]:hover, .seg button[disabled]:active { background: transparent; color: var(--text-faint); }
+.seg button[disabled][aria-checked="true"] { background: var(--bg-control-on); }
 
 /* ---------- Stage and window ---------- */
 .stage {
@@ -1418,6 +1423,10 @@ body.resizing-dialog, body.resizing-dialog * { cursor: nwse-resize !important; -
 .toggle-note-actions:empty { display: none; }
 /* A line of help under a tick box, lined up with its label. */
 .toggle-help { margin-top: 4px; padding-left: 26px; }
+/* A choice that belongs to the tick box above it, such as how often to
+   look for new versions. */
+.toggle-choice { padding-left: 26px; }
+.toggle-choice .settings-choice { margin-top: 10px; }
 .editor-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 24px; border-top: 1px solid var(--line); }
 .editor-foot .spacer { margin-left: auto; display: flex; gap: 8px; }
 .editor-note { margin: 0; padding: 0 24px 16px; font-size: 12px; color: var(--warning); }

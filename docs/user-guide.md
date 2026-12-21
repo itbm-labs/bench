@@ -2523,7 +2523,8 @@ in the pop-up menu. VoiceOver reads the list as tabs, and says
 | **General** | **Open Bench filling the screen** | `fill_screen` |
 | **General** | **Bring back a hidden Bench with tab shortcuts** | `show_on_tab_shortcut` |
 | **General** | **Show unread counts on tabs and sub-tabs** | `unread_counts` |
-| **General** | **Check for a new version once a day** | `check_for_updates` |
+| **General** | **Check for new versions automatically** | `check_for_updates` |
+| **General** | **How often**: **Every hour**, **Every day**, **Every week**, or **Every month** | `update_interval` |
 | **General** | **Ask before quitting while a terminal is running something** | `confirm_quit_busy_terminals` |
 | **General** | **Ask before closing a tab's windows** | `confirm_close` |
 | **General** | **Menu bar item**: **Icon and tab name**, **Icon only**, or **Hidden** | `menu_bar` |
@@ -2562,8 +2563,11 @@ Things to know:
   macOS may need you to allow it there again: Bench opens Login Items, and
   until you turn on Bench there, says so under the tick box, with **Open
   Login Items**.
-- **Check for a new version once a day**, off by default, has Bench look
-  for a new version on GitHub. See [Update Bench](#update-bench).
+- **Check for new versions automatically**, off by default, has Bench look
+  for a new version on GitHub. Below it, **How often** sets how often Bench
+  looks: **Every hour**, **Every day** (the default), **Every week**, or
+  **Every month**. You can change it only while the tick box is on. See
+  [Update Bench](#update-bench).
 - **Open Bench filling the screen** takes effect the next time Bench
   opens. Unticked, Bench opens where you left its window. If the window
   filled the screen, or Bench can't put it back there, Bench opens at its
@@ -3768,23 +3772,25 @@ that many Mac apps use. Their release notes say so. To update one of them:
 2. Click **Install Update**. Bench downloads the new version and checks
    that its developer signed it. To keep the version you have, click
    **Remind Me Later**, and Bench tells you about the new version again
-   after its next daily look, or **Skip This Version**, and Bench doesn't
+   after its next scheduled look, or **Skip This Version**, and Bench doesn't
    tell you about it again.
 3. Click **Install and Relaunch**. Bench quits, as it does when you quit it,
    replaces itself with the new version, and opens again. If a terminal is
    running something, Bench asks first. If you choose not to quit, the new
    version goes in the next time you quit Bench.
 
-To have Bench tell you when there's a new version, turn on **Check for a
-new version once a day** in [Settings](#settings) (`check_for_updates`).
+To have Bench tell you when there's a new version, turn on **Check for new
+versions automatically** in [Settings](#settings) (`check_for_updates`).
 It's off until you turn it on. Bench then looks when it opens, and then at
-most once a day. As a web browser does, Bench sends GitHub its version and
+most once in each interval that you choose in **How often**
+(`update_interval`): an hour, a day, a week, or a month. A day is the
+default. As a web browser does, Bench sends GitHub its version and
 the cookies that GitHub gave it.
 When there's a newer version, the status bar says so, with **Install…**,
 which shows the new version as **Check for Updates…** does. There, you
 install it, put it off with **Remind Me Later**, or skip it with **Skip
 This Version**. Bench doesn't look again until you choose one of them. If
-GitHub can't be reached, Bench tries again the next day.
+GitHub can't be reached, Bench tries again after the next interval.
 
 In a release without Sparkle, **Check for Updates…** opens Bench's latest
 release on GitHub in your browser, and the status bar's notice has
@@ -3807,7 +3813,7 @@ folder that `$BENCH_HOME` names, which must be one that only you can change:
 | `config.toml` | Tabs, layouts, settings, shortcuts, launchers, and rules. Bench creates it on first run, and Settings, Tab properties, and the other changes listed in the [config reference](#config-reference) update it. |
 | `config.toml.bak` | The previous `config.toml`, kept by every save. **Use backup** swaps it with a `config.toml` that has problems. |
 | `config.toml.good` | A copy of the last `config.toml` that loaded without problems, or that Bench saved. Bench runs with it while `config.toml` has problems. |
-| `state.json` | The live arrangement after dragging and splitting, the terminals you added with their folders and the commands Bench types into them, the folder each shell was last in, the names you gave terminals and web pages, the apps you quit, when Bench last saw each app running, the display that Bench's window was on and the display you chose for it (see [When a display comes back](#when-a-display-comes-back)), the sizes you gave dialogs, the last 5 tabs you deleted or closed, with their windows, pages, and terminals, for **Reopen Closed Tab**, each web page's zoom, the apps that Bench has said it hid because they covered Bench, the window tools whose notice you dismissed, which terminal is the drop-down (see [Use a terminal as a drop-down](#use-a-terminal-as-a-drop-down)), whether a web page that isn't in `config.toml`, such as one you added in Bench, keeps running in the background (see [Keep a page running in the background](#keep-a-page-running-in-the-background)), and, with **Check for a new version once a day** on, when Bench last looked, what it found, and the version you dismissed. Each tab keeps its arrangement by name: see [Tabs you change in the file](#tabs-you-change-in-the-file). |
+| `state.json` | The live arrangement after dragging and splitting, the terminals you added with their folders and the commands Bench types into them, the folder each shell was last in, the names you gave terminals and web pages, the apps you quit, when Bench last saw each app running, the display that Bench's window was on and the display you chose for it (see [When a display comes back](#when-a-display-comes-back)), the sizes you gave dialogs, the last 5 tabs you deleted or closed, with their windows, pages, and terminals, for **Reopen Closed Tab**, each web page's zoom, the apps that Bench has said it hid because they covered Bench, the window tools whose notice you dismissed, which terminal is the drop-down (see [Use a terminal as a drop-down](#use-a-terminal-as-a-drop-down)), whether a web page that isn't in `config.toml`, such as one you added in Bench, keeps running in the background (see [Keep a page running in the background](#keep-a-page-running-in-the-background)), and, with **Check for new versions automatically** on, when Bench last looked, what it found, and the version you dismissed. Each tab keeps its arrangement by name: see [Tabs you change in the file](#tabs-you-change-in-the-file). |
 | `state.json.bad` | A `state.json` that Bench set aside because it couldn't use it, or a copy of one whose tabs `config.toml` no longer had, when Bench started or reloaded `config.toml`. `state.json.bad.1` and `state.json.bad.2` are the two before. See [When Bench can't keep the arrangement](#when-bench-cant-keep-the-arrangement). |
 | `terms/` | Each terminal's output from when Bench last quit, as *item ID*`.out`, readable only by you, while **Keep terminal output between launches** is on. Output can hold secrets, such as passwords and keys that a program printed. Closing a terminal removes its file, and turning the setting off removes the folder. See [When Bench opens again](#when-bench-opens-again). |
 | `parked.json` | The windows that Bench has moved off screen, and the apps it has hidden, right now, so that they can be put back after a crash. Bench sets it aside as `parked.json.bad` if it doesn't parse. |
@@ -4330,7 +4336,8 @@ The `[settings]` table. Any setting you leave out takes its default.
 | `menu_bar` | `"name"` | `"name"`, `"icon"`, or `"hidden"` | What Bench's menu bar item shows: its icon and up to 16 characters of the current tab's name, with the unread total (see `unread_counts`), its icon alone, or no item at all. |
 | `show_on_tab_shortcut` | `true` | `true` or `false` | A tab shortcut brings back a hidden Bench, on that tab. See [When you hide Bench](#when-you-hide-bench). |
 | `unread_counts` | `true` | `true` or `false` | Show unread counts on sub-tabs and the totals on tabs: the badges on apps' Dock icons, which Bench reads with Accessibility permission, and the counts at the start of web pages' titles, such as **(3)**. See [Unread counts](#unread-counts). |
-| `check_for_updates` | `false` | `true` or `false` | Look for a new version on GitHub when Bench opens, and then at most once a day, and say in the status bar when there's a newer one. Off until you turn it on. See [Update Bench](#update-bench). |
+| `check_for_updates` | `false` | `true` or `false` | Look for a new version on GitHub when Bench opens, and then at most once in each `update_interval`, and say in the status bar when there's a newer one. Off until you turn it on. See [Update Bench](#update-bench). |
+| `update_interval` | `"daily"` | `"hourly"`, `"daily"`, `"weekly"`, or `"monthly"` | How often Bench looks for a new version while `check_for_updates` is on: every hour, day, 7 days, or 30 days. See [Update Bench](#update-bench). |
 | `confirm_quit_busy_terminals` | `true` | `true` or `false` | Ask before quitting Bench, or closing a terminal, from its sub-tab, its own window, or **Close Tab…** (even with `confirm_close` off), while a terminal is running something. See [When Bench quits](#when-bench-quits). |
 | `confirm_close` | `true` | `true` or `false` | Ask before **Close Tab…** closes two or more windows, web pages, or terminals, or a terminal that's running something. With it off, `confirm_quit_busy_terminals` still asks before ending a busy terminal. See [Close windows and tabs](#close-windows-and-tabs). |
 | `compact_below` | `1280` | A positive number of points | In Auto, Bench's window uses the compact layout when it is narrower than this. It goes back to the wide layout when it is 40 points wider than this. |
@@ -4686,7 +4693,8 @@ fill_screen = true            # Open Bench filling the screen.
 menu_bar = "name"             # name, icon, or hidden
 show_on_tab_shortcut = true   # Bring back a hidden Bench with tab shortcuts.
 unread_counts = true          # Counts from Dock badges and page titles.
-check_for_updates = false     # Look for a new version once a day.
+check_for_updates = false     # Look for a new version on GitHub.
+update_interval = "daily"     # hourly, daily, weekly, or monthly
 confirm_quit_busy_terminals = true
 confirm_close = true          # Ask before closing a tab's windows.
 compact_below = 1280          # Windows narrower than this, in points, are compact.
@@ -4755,7 +4763,8 @@ fill_screen = true            # Open Bench filling the screen.
 menu_bar = "name"             # name, icon, or hidden
 show_on_tab_shortcut = true   # Bring back a hidden Bench with tab shortcuts.
 unread_counts = true          # Counts from Dock badges and page titles.
-check_for_updates = false     # Look for a new version once a day.
+check_for_updates = false     # Look for a new version on GitHub.
+update_interval = "daily"     # hourly, daily, weekly, or monthly
 confirm_quit_busy_terminals = true
 confirm_close = true          # Ask before closing a tab's windows.
 compact_below = 1280          # Windows narrower than this, in points, are compact.

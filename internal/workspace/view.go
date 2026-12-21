@@ -551,6 +551,7 @@ type SettingsView struct {
 	ShowOnTabShortcut        bool    `json:"showOnTabShortcut"`
 	UnreadCounts             bool    `json:"unreadCounts"`
 	CheckForUpdates          bool    `json:"checkForUpdates"`
+	UpdateInterval           string  `json:"updateInterval"` // hourly, daily, weekly, or monthly.
 	ConfirmQuitBusyTerminals bool    `json:"confirmQuitBusyTerminals"`
 	ConfirmClose             bool    `json:"confirmClose"`
 	CompactBelow             float64 `json:"compactBelow"`

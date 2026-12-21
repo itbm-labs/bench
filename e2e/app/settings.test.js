@@ -122,21 +122,25 @@ test('Settings saves what the menu bar item shows, and whether tab shortcuts bri
   assert.equal(await page.isChecked('[data-setting="showOnTabShortcut"]'), false);
 });
 
-test('Settings turns on looking for a new version once a day, which is off by default', async (t) => {
+test('Settings turns on looking for a new version, which is off by default, and chooses how often', async (t) => {
   const { preview, page } = await open(t);
   assert.match(settingsSection(readConfig(preview)), /^check_for_updates = false\s/m);
+  assert.match(settingsSection(readConfig(preview)), /^update_interval = "daily"\s/m);
   await openSettings(page);
   assert.equal(await page.isChecked('[data-setting="checkForUpdates"]'), false);
   await page.check('[data-setting="checkForUpdates"]');
+  await page.click('[data-key="update-interval-monthly"]');
   await page.click('[data-action="save-settings"]');
 
   await waitForToast(page, 'Saved settings');
-  const v = await waitView(page, (x) => x.settings.checkForUpdates);
+  const v = await waitView(page, (x) => x.settings.checkForUpdates && x.settings.updateInterval === 'monthly');
   // The preview looks for no new version, so there's no notice.
   assert.equal(v.notices.some((n) => /is out/.test(n.text)), false);
   await waitUntil(() => /^check_for_updates = true\s/m.test(settingsSection(readConfig(preview))), 'config.toml to have the new setting');
+  assert.match(settingsSection(readConfig(preview)), /^update_interval = "monthly"\s/m);
   await openSettings(page);
   assert.equal(await page.isChecked('[data-setting="checkForUpdates"]'), true);
+  assert.equal(await page.getAttribute('[data-key="update-interval-monthly"]', 'aria-checked'), 'true');
 });
 
 test('Settings turns off asking before quitting while a terminal is running something, and back on', async (t) => {
