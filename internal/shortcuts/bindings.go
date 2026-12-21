@@ -213,16 +213,14 @@ func (e *TakenError) Error() string {
 // shows them, and fields by their labels, as in "⌃⌥] is already the
 // shortcut for Next tab.". Other errors are described by their message.
 func Describe(err error) string {
-	var taken *TakenError
-	if errors.As(err, &taken) {
+	if taken, ok := errors.AsType[*TakenError](err); ok {
 		other := Label(strings.TrimPrefix(taken.Other, fieldPrefix))
 		if taken.derived != "" {
 			return fmt.Sprintf("%s, %s, is already the shortcut for %s.", Display(taken.Shortcut), taken.derived, other)
 		}
 		return fmt.Sprintf("%s is already the shortcut for %s.", Display(taken.Shortcut), other)
 	}
-	var fe *FieldError
-	if errors.As(err, &fe) {
+	if fe, ok := errors.AsType[*FieldError](err); ok {
 		err = fe.Err
 	}
 	text := strings.TrimSpace(err.Error())

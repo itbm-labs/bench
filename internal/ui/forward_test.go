@@ -76,11 +76,9 @@ func TestForwardKey(t *testing.T) {
 	errs := make([]error, len(keys))
 	var wg sync.WaitGroup
 	for i := range keys {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			keys[i], errs[i] = forwardKey(dir)
-		}()
+		})
 	}
 	wg.Wait()
 	for i := range keys {

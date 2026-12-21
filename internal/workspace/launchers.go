@@ -159,7 +159,7 @@ func defaultLauncherName(l config.Launcher, appName namer) string {
 	if l.IsApp() {
 		return appName(l.App)
 	}
-	for _, word := range strings.Fields(l.Run) {
+	for word := range strings.FieldsSeq(l.Run) {
 		if !strings.Contains(word, "=") { // Not FOO=1, which sets a variable.
 			return filepath.Base(word)
 		}

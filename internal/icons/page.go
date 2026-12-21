@@ -125,7 +125,7 @@ func readable(l Link) bool {
 // "16x16 32x32", or 0 if it names none, as for "any".
 func largestSize(sizes string) int {
 	largest := 0
-	for _, s := range strings.Fields(strings.ToLower(sizes)) {
+	for s := range strings.FieldsSeq(strings.ToLower(sizes)) {
 		w, _, ok := strings.Cut(s, "x")
 		if n, err := strconv.Atoi(w); ok && err == nil && n > largest {
 			largest = n

@@ -130,6 +130,10 @@ func (s *appShell) screenWindows(wins []workspace.ScreenWindow) {
 func (s *appShell) openScreenWindow(sw workspace.ScreenWindow) {
 	w := s.app.Window.NewWithOptions(screenWindowOptions(sw, s.look()))
 	kept := &screenWindow{w: w, key: sw.Key, frame: sw.Frame}
+	// Its events look for it here, so it's kept before they're watched.
+	s.screenMu.Lock()
+	s.screens[sw.Key] = kept
+	s.screenMu.Unlock()
 	w.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if s.quitting.Load() {
 			return
@@ -152,9 +156,6 @@ func (s *appShell) openScreenWindow(sw workspace.ScreenWindow) {
 		}
 		s.keepLook(ns)
 	})
-	s.screenMu.Lock()
-	s.screens[sw.Key] = kept
-	s.screenMu.Unlock()
 }
 
 // screenWindow returns the display's window with a key, or nil.

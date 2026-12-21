@@ -78,7 +78,7 @@ func TestStateIsCoalesced(t *testing.T) {
 	h := newHarness(t, setup{})
 	h.advance(100 * time.Millisecond)
 	before := h.em.stateCount()
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		mustOK(t, h.e.FocusPane("p9"))
 		mustOK(t, h.e.FocusPane("p8"))
 	}
@@ -335,13 +335,11 @@ func TestConcurrentUse(t *testing.T) {
 	const rounds = 100
 	var wg sync.WaitGroup
 	run := func(f func(i int)) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for i := range rounds {
 				f(i)
 			}
-		}()
+		})
 	}
 	run(func(i int) { _ = e.SwitchTab(i % 3) })
 	run(func(i int) { _ = e.CycleSubtab(1); _ = e.FocusDirection("right"); _ = e.MoveDirection("left") })

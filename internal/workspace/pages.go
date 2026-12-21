@@ -3,6 +3,7 @@ package workspace
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/itbm/bench/internal/layout"
 	"github.com/itbm/bench/internal/platform"
@@ -71,9 +72,9 @@ func zoomStep(zoom float64, step int) (float64, bool) {
 			}
 		}
 	default:
-		for i := len(zoomLevels) - 1; i >= 0; i-- {
-			if zoomLevels[i] < z-0.001 {
-				next = zoomLevels[i]
+		for _, l := range slices.Backward(zoomLevels) {
+			if l < z-0.001 {
+				next = l
 				break
 			}
 		}

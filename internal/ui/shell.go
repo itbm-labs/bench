@@ -1256,9 +1256,8 @@ func (s *appShell) keepLook(nsWindow unsafe.Pointer) {
 	s.applyAppearance(nsWindow, s.look().appearance)
 }
 
-// setAppearance gives Bench's windows the appearance setting: the main
-// window, popped-out terminals' windows, and Acknowledgements, each of
-// whose pages follows its window's appearance. A window that has no
+// setAppearance gives Bench's windows (windows), whose pages follow their
+// window's appearance, the appearance setting. A window that has no
 // NSWindow yet gets it once it has one (keepLook). It doesn't wait for the
 // main thread.
 func (s *appShell) setAppearance(appearance string) {
@@ -1269,18 +1268,33 @@ func (s *appShell) setAppearance(appearance string) {
 	if same || s.quitting.Load() {
 		return
 	}
-	windows := []*application.WebviewWindow{s.main}
+	for _, w := range s.windows() {
+		s.keepLook(w.NativeWindow())
+	}
+}
+
+// windows returns Bench's open windows: the main window, the displays'
+// windows, the terminals' own windows, the drop-down's among them, and
+// Acknowledgements.
+func (s *appShell) windows() []*application.WebviewWindow {
+	var out []*application.WebviewWindow
+	if s.main != nil {
+		out = append(out, s.main)
+	}
+	s.screenMu.Lock()
+	for _, sw := range s.screens {
+		out = append(out, sw.w)
+	}
+	s.screenMu.Unlock()
 	s.termMu.Lock()
 	for _, w := range s.terms {
-		windows = append(windows, w)
+		out = append(out, w)
 	}
 	s.termMu.Unlock()
 	s.ackMu.Lock()
-	windows = append(windows, s.ack)
-	s.ackMu.Unlock()
-	for _, w := range windows {
-		if w != nil {
-			s.keepLook(w.NativeWindow())
-		}
+	defer s.ackMu.Unlock()
+	if s.ack != nil {
+		out = append(out, s.ack)
 	}
+	return out
 }

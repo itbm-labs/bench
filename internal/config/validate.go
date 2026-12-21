@@ -227,7 +227,7 @@ func (v *validator) tab(c *Config, i int, present presence) {
 	if strings.TrimSpace(t.Name) == "" {
 		v.add(label, "name", "needs a name")
 	} else {
-		for j := 0; j < i; j++ {
+		for j := range i {
 			if strings.EqualFold(c.Tabs[j].Name, t.Name) {
 				v.add(label, "name", "tab %d is already called %q; tab names must be unique, ignoring case", j+1, c.Tabs[j].Name)
 				break
@@ -430,7 +430,7 @@ func (v *validator) launcher(c *Config, i int, l Launcher) {
 	case strings.ContainsAny(l.Name, "\r\n"):
 		v.add("", field("name"), "must be one line")
 	default:
-		for j := 0; j < i; j++ {
+		for j := range i {
 			if strings.EqualFold(c.Launchers[j].Name, l.Name) {
 				v.add("", field("name"), "launcher %d is already called %q; launcher names must be unique, ignoring case", j+1, c.Launchers[j].Name)
 				break

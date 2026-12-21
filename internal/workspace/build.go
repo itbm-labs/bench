@@ -485,9 +485,9 @@ func pairEntries(saved, keys []string) (from, gone []string) {
 	for i := range common {
 		common[i] = make([]int, len(keys)+1)
 	}
-	for i := len(saved) - 1; i >= 0; i-- {
+	for i, s := range slices.Backward(saved) {
 		for j := len(keys) - 1; j >= 0; j-- {
-			if saved[i] == keys[j] {
+			if s == keys[j] {
 				common[i][j] = common[i+1][j+1] + 1
 			} else {
 				common[i][j] = max(common[i+1][j], common[i][j+1])
@@ -713,7 +713,7 @@ func keepRunningField(it *Item) *bool {
 	if it.Kind != KindWeb || it.VSCode != "" || !it.KeepChosen {
 		return nil
 	}
-	return config.KeepRunningOf(it.KeepRunning)
+	return new(it.KeepRunning)
 }
 
 // configPanes returns a tab's items as [[tab.pane]] entries for a preset
