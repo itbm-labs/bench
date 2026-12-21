@@ -42,7 +42,7 @@ import { esc } from './util.js';
 
 // TARGET is the attribute of the elements that take drops, and ACTIVE the
 // class of the one a drag is over: Wails' names.
-export const TARGET = 'data-file-drop-target';
+const TARGET = 'data-file-drop-target';
 const ACTIVE = 'file-drop-target-active';
 
 // NOT_FILES says what Bench takes, after a drop of something else, such as

@@ -109,7 +109,7 @@ export function holdShown() {
 // shows, in order: the hold's, most recently used first, or the tab bar's,
 // leaving out those that don't have every word typed in their name or in a
 // window's title or app.
-export function shownTabs(view, o) {
+function shownTabs(view, o) {
   if (o.hold) return ((view.hold && view.hold.tabs) || []).filter((i) => view.tabs[i]);
   const all = view.tabs.map((_, i) => i);
   const words = fold(o.query).split(/\s+/).filter(Boolean);
@@ -124,7 +124,7 @@ export function shownTabs(view, o) {
 // chosenTab returns the index of the tab chosen: Go's choice during a
 // hold, or the overview's own, if its card is shown, or else the first
 // card's; or -1 if no card is.
-export function chosenTab(view, o) {
+function chosenTab(view, o) {
   if (o.hold) return view.hold && view.tabs[view.hold.selected] ? view.hold.selected : -1;
   const tabs = shownTabs(view, o);
   return tabs.includes(o.sel) ? o.sel : tabs.length ? tabs[0] : -1;
@@ -161,7 +161,7 @@ export function setQuery(value) {
 // for the next or previous card, or a row's worth for the card below or
 // above. It stops at the first and last cards. During a hold, Go moves it,
 // wrapping for 1 and -1.
-export function moveChoice(step) {
+function moveChoice(step) {
   const { ui, view } = store;
   const o = ui.overview;
   if (!o || !view) return;
@@ -177,7 +177,7 @@ export function moveChoice(step) {
 }
 
 // rowLength returns how many cards each row of the overview has, as drawn.
-export function rowLength() {
+function rowLength() {
   const cards = Array.from(document.querySelectorAll('#overview-list .overview-card'));
   if (!cards.length) return 1;
   const top = cards[0].offsetTop;

@@ -15,7 +15,7 @@ const BACK_TO = new Set(['palette', 'add', 'editor', 'settings', 'guide']);
 
 // terminalName names a terminal by its sub-tab title, in quotes, and its
 // tab, or for a terminal in a window of its own, says so.
-export function terminalName(t) {
+function terminalName(t) {
   return '“' + ((t && t.title) || 'Terminal') + '” (' + ((t && t.tab) || 'in its own window') + ')';
 }
 
@@ -23,7 +23,7 @@ export function terminalName(t) {
 // running something, such as "2 terminals are still running: “claude”
 // (Code), “npm run dev” (Web). Quit Bench and end them?" With reopen, it's
 // Quit and Reopen Bench's.
-export function quitText(terminals, reopen = false) {
+function quitText(terminals, reopen = false) {
   const list = terminals || [];
   const names = list.map(terminalName).join(', ');
   const ask = reopen ? 'Quit and reopen Bench, and end ' : 'Quit Bench and end ';

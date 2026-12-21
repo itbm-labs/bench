@@ -36,7 +36,7 @@ function bodyOf(paneEl) {
 
 // zoneFor says where a drop at (x, y) lands on a pane's body: an edge if
 // it's in the outer quarter on that side, else the centre.
-export function zoneFor(paneEl, x, y) {
+function zoneFor(paneEl, x, y) {
   if (splitsDisabled()) return 'center';
   const r = bodyOf(paneEl).getBoundingClientRect();
   const px = (x - r.left) / r.width;
@@ -493,7 +493,7 @@ function dividerFor(el) {
 // children at MIN_SIZE or more. Positions map to sizes through the spec's
 // frame formula, so the gap between the two children stays under the
 // pointer.
-export function sizesAt(drag, pos, gap) {
+function sizesAt(drag, pos, gap) {
   const row = drag.dir === 'row';
   const start = row ? drag.split.x : drag.split.y;
   const len = row ? drag.split.w : drag.split.h;

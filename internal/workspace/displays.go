@@ -288,10 +288,14 @@ func (e *Engine) placeTabsLocked() {
 	}
 	if slices.ContainsFunc(gone, func(w *benchWin) bool { return w.raised }) {
 		// Its page can't lower it any more. Tabs are placed as Bench
-		// arranges them, and pressing closes arranges them again, so
-		// that waits.
+		// arranges them, and what follows lowering a window arranges
+		// them again, so that waits.
 		e.noteOverlayLocked()
-		e.after(0, e.pressCloseLaterLocked)
+		e.after(0, func() {
+			if !e.overlay {
+				e.overlayChangedLocked(false)
+			}
+		})
 	}
 	if len(gone) > 0 || len(opened) > 0 {
 		e.windowsChangedLocked(gone, opened)
@@ -492,15 +496,7 @@ func (e *Engine) SetWindowOverlay(key string, open bool) error {
 	}
 	w.raised = open
 	e.p.SetWindowRaised(key, open)
-	e.noteOverlayLocked()
-	if open {
-		e.endDragLocked()
-		e.arrangeWebLocked(e.displaysLocked()...)
-		return nil
-	}
-	e.arrangeLocked(arrangeOpts{})
-	e.focusWebLaterLocked()
-	e.pressCloseLaterLocked()
+	e.overlayChangedLocked(open)
 	return nil
 }
 

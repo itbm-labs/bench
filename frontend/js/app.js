@@ -446,11 +446,11 @@ function onBlur(e) {
 // pointer. A right-click on the empty part of a pane's header opens the
 // menu of the window the pane shows. The window is shown, and its pane
 // focused, when the menu closes without running an entry: showing it first
-// would activate an App item's app, which would then get the menu's keys. A right-click on an
-// empty pane, header or body, opens the pane's menu, and one in a terminal
-// opens the terminal's, as the pane's header does: its pane is focused when
-// the menu closes. In the overview of every tab, a Control-click works as
-// a click (overviewContextMenu).
+// would activate an App item's app, which would then get the menu's keys. A
+// right-click on an empty pane, header or body, opens the pane's menu, and
+// one in a terminal opens the terminal's, as the pane's header does: its
+// pane is focused when the menu closes. In the overview of every tab, a
+// Control-click works as a click (overviewContextMenu).
 function onContextMenu(e) {
   if (!store.view || !e.target.closest) return;
   if (overviewContextMenu(e)) return;

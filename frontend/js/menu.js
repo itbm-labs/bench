@@ -22,7 +22,7 @@ import * as terminals from './terminals.js';
 // SIDE_BY_SIDE_WIDE is Show Side by Side in the "tabs" view, which changes
 // to the wide layout to show the tab's panes (ShowSideBySide). Pane ▸ Split
 // Right reads the same there.
-export const SIDE_BY_SIDE_WIDE = 'Show Side by Side (Wide Layout)';
+const SIDE_BY_SIDE_WIDE = 'Show Side by Side (Wide Layout)';
 
 // windowMenuEntries lists what the ⋯ menu offers for an item shown in a
 // pane, in groups. Its entries have title case, and the names that the
@@ -429,7 +429,7 @@ async function showNative(m, focus, point) {
 // where the menu is, such as a terminal's ⌘C (localKeys), are left out,
 // as Mac context menus show no keys. A tab's dot goes too, which the
 // native item shows as its image.
-export function plainEntries(entries) {
+function plainEntries(entries) {
   return entries.map((e) => {
     if (e.sep) return { sep: true };
     if (e.heading) return { heading: e.heading };
@@ -448,7 +448,7 @@ export function plainEntries(entries) {
 
 // findEntry returns the entry with id among a menu's entries, or those of
 // a submenu that's on, if it runs, or null.
-export function findEntry(entries, id) {
+function findEntry(entries, id) {
   for (const e of entries) {
     if (e.submenu) {
       const found = e.disabled ? null : findEntry(e.submenu, id);
@@ -584,7 +584,7 @@ function menuX(x) {
 // or right moves it past the next tab in its window's strip, as each of
 // Bench's windows lists its own tabs, and Move to Display moves it to
 // another display's window (decision 79).
-export function tabMenuEntries(view, index) {
+function tabMenuEntries(view, index) {
   const current = index === view.current;
   const count = (view.tabs || []).length;
   const only = count === 1;
@@ -648,7 +648,7 @@ export function screenEntries(view, index) {
 // that's connected, or the main window's for a tab that belongs to none.
 // It returns "" for a tab whose display isn't connected: moving it to any
 // display, the main window's too, is a change.
-export function tabScreenOf(view, tab) {
+function tabScreenOf(view, tab) {
   const screens = view.screens || [];
   if (tab.screen) return !tab.screenAway && screens.some((sc) => sc.name === tab.screen) ? tab.screen : '';
   const main = screens.find((sc) => sc.main);
@@ -682,7 +682,7 @@ export function reopenItemLabel(item) {
 // Adding to it, or moving the drop-down into it, is for addTo, the pane
 // that the add dialog adds to (the focused pane, for the "tabs" view's
 // compact pane).
-export function paneMenuEntries(view, paneId, addTo) {
+function paneMenuEntries(view, paneId, addTo) {
   const entries = [{ id: 'add-to-pane', label: 'Add to Pane…', run: () => openAdd(addTo) }];
   if (panesCanClose(view)) entries.push({ id: 'close-pane', label: 'Close Pane', run: () => act('ClosePane', paneId) });
   const drop = dropdownEntries(view, addTo);
@@ -772,7 +772,7 @@ export function openNotices(button) {
 
 // attentionKey names the windows of the current tab that need attention,
 // to tell when they change.
-export function attentionKey(view) {
+function attentionKey(view) {
   return attentionOf(view).map((w) => w.paneId + '/' + w.itemId).join(' ');
 }
 
@@ -812,7 +812,7 @@ function listStyle(m) {
 
 // layoutMenuEntries lists the layouts, with the one in use ticked, and why
 // the layout is as it is.
-export function layoutMenuEntries(view) {
+function layoutMenuEntries(view) {
   const entries = LAYOUT_MODES.map(([id, label]) => ({ id: 'layout:' + id, label, checked: view.mode === id, run: () => act('SetMode', id) }));
   entries.push({ sep: true }, { note: sentence(layoutText(view, currentTab(view))) });
   return entries;

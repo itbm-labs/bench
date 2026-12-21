@@ -6,10 +6,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/itbm/bench/internal/config"
 	"github.com/itbm/bench/internal/layout"
 	"github.com/itbm/bench/internal/platform"
+	"github.com/itbm/bench/internal/shortcuts"
 )
 
 // The tests of the windows that Bench opens on other displays, for the
@@ -451,5 +453,45 @@ func TestCloseWaitsForDisplaysWindowToBeLowered(t *testing.T) {
 				t.Error("Bench still counts as raised")
 			}
 		})
+	}
+}
+
+// TestJumpPaletteInADisplaysWindowGivesTheKeyboardBack checks that closing
+// the jump palette, opened in a display's window, gives the keyboard back to
+// the App window that had it, as closing it in the main window does.
+func TestJumpPaletteInADisplaysWindowGivesTheKeyboardBack(t *testing.T) {
+	h := displaysHarness(t, setup{})
+	mustOK(t, h.e.SwitchTab(h.tabIndex("Research")))
+	h.settle()
+	brave := h.windowID(braveID, "Wails v3 docs")
+	if h.p.ActiveApp() != braveID {
+		t.Fatalf("Brave should have the keyboard, not %q", h.p.ActiveApp())
+	}
+	h.e.Shortcut(shortcuts.ActionJump, "")
+	mustOK(t, h.p.ActivateApp(benchID))
+	h.drain()
+	mustOK(t, h.e.SetWindowOverlay(dellKey, true))
+	h.p.ResetCalls()
+	mustOK(t, h.e.SetWindowOverlay(dellKey, false))
+	h.advance(time.Second)
+	if got := h.focusCalls(); !slices.Equal(got, []platform.WindowID{brave}) || h.p.ActiveApp() != braveID {
+		t.Errorf("focus calls %v, active %q; want Brave's window to get the keyboard back", got, h.p.ActiveApp())
+	}
+}
+
+// TestLoweringOneWindowKeepsAnothersSettings checks that Settings, open in
+// the main window, keeps its preview as a display's window is lowered, as a
+// window that has just opened is, and that it ends once Settings closes.
+func TestLoweringOneWindowKeepsAnothersSettings(t *testing.T) {
+	h := displaysHarness(t, setup{})
+	mustOK(t, h.e.SetOverlay(true))
+	mustOK(t, h.e.PreviewSettings(SettingsPreview{Density: "compact", Gap: -1}))
+	mustOK(t, h.e.SetWindowOverlay(dellKey, false))
+	if h.e.preview == nil {
+		t.Error("lowering the monitor's window ended the main window's preview")
+	}
+	mustOK(t, h.e.SetOverlay(false))
+	if h.e.preview != nil {
+		t.Error("the preview goes on after Settings closed")
 	}
 }

@@ -900,17 +900,24 @@ func (e *Engine) SetOverlay(open bool) error {
 	return nil
 }
 
-// setOverlayLocked turns raised mode on or off. Lowered after the jump
-// shortcut opened the palette, Bench gives the keyboard back to the App
-// window that had it, unless something has taken the focus since
-// (refocusAfterJumpLocked).
+// setOverlayLocked turns raised mode on or off for the main window.
 func (e *Engine) setOverlayLocked(open bool) {
 	if open {
 		e.useWindowLocked(nil)
 	}
 	e.mainRaised = open
-	e.noteOverlayLocked()
 	e.p.SetRaised(open)
+	e.overlayChangedLocked(open)
+}
+
+// overlayChangedLocked does what follows one of Bench's windows being raised
+// (open) or lowered. Settings may be open in any of them, and so may the
+// jump palette, so what follows their closing waits until no window is
+// raised: lowered after the jump shortcut opened the palette, Bench gives
+// the keyboard back to the App window that had it, unless something has
+// taken the focus since (refocusAfterJumpLocked).
+func (e *Engine) overlayChangedLocked(open bool) {
+	e.noteOverlayLocked()
 	if open {
 		// Nothing can be dropped onto a raised Bench (dropsAllowedLocked).
 		e.endDragLocked()
@@ -921,13 +928,16 @@ func (e *Engine) setOverlayLocked(open bool) {
 		e.checkConfigLocked()
 		return
 	}
-	// Settings ▸ Keyboard has closed, so it isn't recording a shortcut,
-	// and Settings isn't previewing anything.
-	e.pauseShortcutsLocked(false)
-	e.endPreviewLocked()
-	refocus := e.jump.itemID != "" && e.focusSeq.Load() == e.jump.seq
-	if !refocus {
-		e.jump = jumpNote{}
+	refocus := false
+	if !e.overlay {
+		// Settings ▸ Keyboard has closed, so it isn't recording a shortcut,
+		// and Settings isn't previewing anything.
+		e.pauseShortcutsLocked(false)
+		e.endPreviewLocked()
+		refocus = e.jump.itemID != "" && e.focusSeq.Load() == e.jump.seq
+		if !refocus {
+			e.jump = jumpNote{}
+		}
 	}
 	e.arrangeLocked(arrangeOpts{})
 	e.focusWebLaterLocked()

@@ -63,7 +63,7 @@ function withModifiers(e, modifiers) {
 
 // actionFor returns what a key event does as one of Bench's shortcuts, as
 // configured, or null.
-export function actionFor(e, keys) {
+function actionFor(e, keys) {
   const tab = withModifiers(e, keys.tabs);
   if (/^[1-9]$/.test(tab)) return () => switchTab(Number(tab) - 1);
   if (matches(e, keys.nextTab)) return () => switchTab(stepTarget(store.view, 1), 1);

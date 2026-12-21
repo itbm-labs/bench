@@ -51,9 +51,7 @@ func (e *Engine) ReadyWindow(key string) (View, error) {
 	if w := e.winByKeyLocked(key); w != nil && w.raised {
 		w.raised = false
 		e.p.SetWindowRaised(key, false)
-		e.noteOverlayLocked()
-		e.arrangeLocked(arrangeOpts{})
-		e.pressCloseLaterLocked()
+		e.overlayChangedLocked(false)
 	}
 	return e.buildViewLocked(), nil
 }

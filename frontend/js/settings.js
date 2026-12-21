@@ -19,7 +19,7 @@ import { launchersDraft, launchersOut, renderLauncherSettings, sameLaunchers } f
 import { keysChanges, keysClash, keysDraft, renderKeyboardSettings, stopRecording } from './keyboard-settings.js';
 
 // SECTIONS are the dialog's sections, in the order its list shows them.
-export const SECTIONS = [
+const SECTIONS = [
   { id: 'general', label: 'General' },
   { id: 'appearance', label: 'Appearance' },
   { id: 'windows', label: 'Windows' },
@@ -245,7 +245,7 @@ export function showKeyboardSettings() {
 
 // secondsText shows a length of time as Go gives it, such as "15s" or
 // "1m30s", in seconds, for Wait for apps to open: "15", or "90".
-export function secondsText(duration) {
+function secondsText(duration) {
   const units = { h: 3600, m: 60, s: 1, ms: 0.001, us: 0.000001, 'µs': 0.000001, ns: 0.000000001 };
   let total = 0;
   let matched = '';
@@ -406,7 +406,7 @@ const NO_PREVIEW = { appearance: '', density: '', gap: -1 };
 // setting that's as the dialog found it shows as saved, as Save would keep
 // it (settingsOf). The question before discarding changes keeps the
 // preview, since the changes are still there.
-export function previewOf(ui) {
+function previewOf(ui) {
   const d = ui.settings;
   if (!d) return NO_PREVIEW;
   const s = d.settings;
@@ -450,7 +450,7 @@ export function resendPreview() {
 // unless they have changed: then they replace Go's. So are the shortcuts,
 // unless Settings ▸ Keyboard has changed some: then they are those it
 // changed.
-export function settingsOf(d, view) {
+function settingsOf(d, view) {
   const threshold = parseInt(d.compactBelow, 10);
   const size = Number.parseFloat(d.fontSize);
   const height = parseInt(d.dropHeight, 10);

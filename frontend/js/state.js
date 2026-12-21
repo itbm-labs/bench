@@ -363,9 +363,9 @@ const messages = [];
 // noticesSeen are the notices of the last View: their text, by noticeKey.
 let noticesSeen = new Map();
 
-// noticeKey names a notice: by the key Go gives a notice whose text can
-// change while it shows, such as a window tool's, which follows Bench's
-// shortcuts; or else by its text.
+// noticeKey names a notice, or the message kept of one: by the key Go gives
+// a notice whose text can change while it shows, such as a window tool's,
+// which follows Bench's shortcuts; or else by its text.
 function noticeKey(n) {
   return n.key ? 'key:' + n.key : 'text:' + n.text;
 }
@@ -374,7 +374,7 @@ function noticeKey(n) {
 // change that its Undo takes back, undo, and the app that its Keep over
 // Bench keeps over Bench, keep, if it has them. The same message again,
 // straight after, counts again rather than taking another place.
-export function noteMessage(text, kind, undo = 0, keep = '', key = '') {
+function noteMessage(text, kind, undo = 0, keep = '', key = '') {
   if (!text) return;
   const last = messages[0];
   if (last && last.text === text && last.kind === kind) {
@@ -415,7 +415,7 @@ export function noteNotices(view) {
 // notices shows above them.
 export function recentMessages(view) {
   const current = new Set(((view && view.notices) || []).map(noticeKey));
-  return messages.filter((m) => m.kind !== 'notice' || !current.has(m.key ? 'key:' + m.key : 'text:' + m.text));
+  return messages.filter((m) => m.kind !== 'notice' || !current.has(noticeKey(m)));
 }
 
 // toast shows a short message at the bottom of the window, or, while the
@@ -831,11 +831,8 @@ export function runPaneLater() {
   if (!later || !view || !view.display || ui.menu || ui.overlay) return;
   const pane = (view.display.panes || []).find((p) => p.id === later.paneId);
   if (!pane) return;
-  if (later.itemId) {
-    const minimised = (itemOf(view, later.itemId) || {}).status === 'minimised';
-    if (!minimised && (pane.items || []).includes(later.itemId) && pane.active !== later.itemId) act('ShowItem', later.paneId, later.itemId);
-    else if (later.paneId !== 'compact' && view.display.focus !== later.paneId) act('FocusPane', later.paneId);
-  } else if (later.paneId !== 'compact' && view.display.focus !== later.paneId) {
-    act('FocusPane', later.paneId);
-  }
+  const { paneId, itemId } = later;
+  const minimised = (itemOf(view, itemId) || {}).status === 'minimised';
+  if (itemId && !minimised && (pane.items || []).includes(itemId) && pane.active !== itemId) act('ShowItem', paneId, itemId);
+  else if (paneId !== 'compact' && view.display.focus !== paneId) act('FocusPane', paneId);
 }

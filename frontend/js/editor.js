@@ -282,7 +282,7 @@ export function setName(value) {
 // another tab has, ignoring case (uniqueTabName). It's '' otherwise. It
 // follows the tabs as they are, so it changes if a tab is added, renamed, or
 // deleted while Tab properties is open.
-export function nameNote(view, d) {
+function nameNote(view, d) {
   const typed = d.name.trim();
   const fallback = d.start === 'windows' && d.win ? autoName(view, d) : 'Untitled';
   const name = uniqueTabName(view.tabs, typed || fallback, d.index);
@@ -354,7 +354,7 @@ function shortcutText(view, d) {
 // windows with no name typed is named after the first one's app, by Go.
 // Its colour is '' for none. It has a display only if one was chosen, or
 // for a new tab made in a display's window (screenOf).
-export function draftOf(d) {
+function draftOf(d) {
   const screen = d.screen !== d.screenStart || (d.index < 0 && WINDOW && d.screen);
   return {
     name: d.name.trim() || (d.start === 'windows' ? '' : 'Untitled'),

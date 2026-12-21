@@ -195,7 +195,7 @@ export function setRenameValue(value) {
 
 // closeRename closes the field, and with restore gives the focus to its
 // tab or sub-tab. A name that wasn't saved is dropped.
-export function closeRename(restore) {
+function closeRename(restore) {
   const { ui } = store;
   const r = ui.rename;
   if (!r) return;

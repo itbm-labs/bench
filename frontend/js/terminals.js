@@ -65,7 +65,7 @@ let moving = false;
 // The terminals' text size, in points: by default, as in config.toml's
 // terminal_font_size, and the smallest and largest, as Settings allows. ⌘+
 // and ⌘− change a terminal's size by SIZE_STEP.
-export const DEFAULT_SIZE = 12.5;
+const DEFAULT_SIZE = 12.5;
 const MIN_SIZE = 9;
 const MAX_SIZE = 24;
 const SIZE_STEP = 1;
@@ -417,7 +417,7 @@ function showLink(host, event, uri) {
 // ⌘K clears the terminal, and ⌘A selects all its text. Letters are matched
 // by the character they type, as macOS matches menu keys, or by their place
 // on keyboards whose letters aren't Latin.
-export function terminalKey(e) {
+function terminalKey(e) {
   if (!e || !e.metaKey || e.ctrlKey || e.altKey) return '';
   const key = e.key || '';
   const letter = /^[a-z]$/i.test(key) ? key.toLowerCase() : ((/^Key([A-Z])$/.exec(e.code || '') || [])[1] || '').toLowerCase();
