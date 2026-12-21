@@ -359,16 +359,18 @@ demo: from **Actions ▸ macOS update check**, with
 whose message contains `[macos-update]`.
 
 `scripts/macos-update/run.sh` makes an update key for the run, and builds
-two `Bench.app`s with it, 9.9.0 and 9.9.1, both signed ad hoc, with
+two `Bench.app`s with it, 9.8.0 and 9.9.1, both signed ad hoc, with
 `SPARKLE_FEED` set to an address on the runner. It serves 9.9.1's
 `Bench.dmg`, with an appcast that `build/appcast` writes and `sign_update`
-signs, from `127.0.0.1`. Then it installs 9.9.0 in `~/Applications`, opens
-it with `check_for_updates` on, and checks each step:
+signs, from `127.0.0.1`. The appcast's notes have sections for 9.9.1 and
+for three earlier releases: 9.9.0, 9.8.0, and 9.7.0. Then it installs
+9.8.0 in `~/Applications`, opens it with `check_for_updates` on, and checks each step:
 
 1. Sparkle's first look finds 9.9.1, and the status bar has the notice,
    with **Install…** and no **Dismiss**, without a window of Sparkle's.
 2. **Bench ▸ Check for Updates…** shows Sparkle's window for 9.9.1,
-   without the tick box that installs updates automatically.
+   without the tick box that installs updates automatically. Its release
+   notes show 9.9.1 and 9.9.0, and not 9.8.0 or 9.7.0.
 3. **Install Update** downloads it, checks its signature, and offers
    **Install and Relaunch**.
 4. **Install and Relaunch** quits Bench, puts 9.9.1 in its place, and
@@ -869,8 +871,13 @@ How it works:
   `https://github.com/itbm/bench/releases/latest/download/appcast.xml`
   (`SUFeedURL`). The release workflow writes it with `build/appcast`: one
   item, the release's `Bench.dmg`, with its length, its EdDSA signature,
-  and release notes generated from the merged pull requests. It signs the
-  appcast too. Sparkle refuses an appcast or an update that the key didn't
+  and release notes generated from the merged pull requests. The notes
+  also have the notes of up to 20 earlier releases, from their pages on
+  GitHub without the install steps, in one section for each version,
+  newest first, each with a `## Bench <version>` heading. Sparkle's window
+  shows only the sections of versions newer than the installed one, so a
+  person who skipped versions sees all the changes since their version
+  (`internal/mac/updater_darwin.m`). It signs the appcast too. Sparkle refuses an appcast or an update that the key didn't
   sign (`SURequireSignedFeed` and `SUVerifyUpdateBeforeExtraction`).
 - `check_for_updates` turns Sparkle's daily look on and off. Sparkle never
   asks the user itself, and doesn't offer to install updates without

@@ -4,7 +4,7 @@
 #
 # Usage: run.sh <output folder>
 #
-# It makes an update key for the run, builds an old Bench.app (9.9.0) and a
+# It makes an update key for the run, builds an old Bench.app (9.8.0) and a
 # new one (9.9.1), both signed ad hoc and with Sparkle and the key, as
 # make app does for a release, and serves the new one's Bench.dmg, with a
 # signed appcast that build/appcast writes, on 127.0.0.1. Then it opens the
@@ -13,7 +13,9 @@
 #  1. Sparkle's first look finds 9.9.1, and Bench's status bar has the
 #     notice, with Install… and no Dismiss, not a window of Sparkle's;
 #  2. Bench ▸ Check for Updates… shows Sparkle's window for 9.9.1, with no
-#     tick box to install updates automatically;
+#     tick box to install updates automatically, and with the release notes
+#     of 9.9.1 and 9.9.0, which came after 9.8.0, but not of 9.8.0 or
+#     older versions;
 #  3. Install Update downloads it, checks its signature, and offers to
 #     install it;
 #  4. Install and Relaunch quits Bench, puts 9.9.1 in its place, and opens
@@ -32,7 +34,7 @@ OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
 REPO="$(pwd)"
 mkdir -p "$OUT/shots"
 WORK="$(mktemp -d)"
-OLD=9.9.0
+OLD=9.8.0
 NEW=9.9.1
 PORT=8765
 FEED="http://127.0.0.1:$PORT/appcast.xml"
@@ -65,6 +67,23 @@ function run(argv) {
 		}
 	}
 	return names.join("\n");
+}
+JS
+}
+
+# text_of <role>: the values of the controls with that role, such as
+# AXTextArea, in Bench's windows, which Sparkle's are among.
+text_of() {
+	osascript -l JavaScript - "$1" <<'JS' 2>/dev/null
+function run(argv) {
+	const p = Application("System Events").processes.byName("bench");
+	const texts = [];
+	for (const w of p.windows()) {
+		for (const e of w.entireContents()) {
+			try { if (e.role() === argv[0] && e.value()) texts.push(String(e.value())); } catch (err) {}
+		}
+	}
+	return texts.join("\n");
 }
 JS
 }
@@ -157,11 +176,22 @@ cp dist/Bench.dmg "$WORK/server/Bench.dmg"
 log "Signing Bench.dmg and writing the appcast"
 signature="$(printf '%s\n' "$private" | bin/sparkle/bin/sign_update --ed-key-file - -p "$WORK/server/Bench.dmg")" ||
 	{ fail "sign_update couldn't sign Bench.dmg"; finish; }
-printf '## Bench %s\n\nAn update that the macOS update check serves.\n' "$NEW" >"$WORK/notes.md"
+printf 'An update that the macOS update check serves.\n' >"$WORK/notes.md"
+# Earlier releases, as GitHub's API lists them: the notes of 9.9.0 come
+# after 9.8.0, which is installed, so Sparkle's window shows them, and not
+# those of 9.8.0 and 9.7.0.
+cat >"$WORK/releases.json" <<'JSON'
+[
+	{"tag_name": "v9.9.0", "body": "<!-- install -->\n## Install\n<!-- /install -->\n\n## What's Changed\n* A change in 9.9.0, after the installed version"},
+	{"tag_name": "v9.9.0-beta.1", "prerelease": true, "body": "A pre-release, which isn't shown."},
+	{"tag_name": "v9.8.0", "body": "## What's Changed\n* A change in 9.8.0, the installed version"},
+	{"tag_name": "v9.7.0", "body": "## What's Changed\n* A change in 9.7.0, before the installed version"}
+]
+JSON
 go run ./build/appcast -version "$NEW" -min-system "$(plutil -extract LSMinimumSystemVersion raw build/darwin/Info.plist)" \
 	-url "http://127.0.0.1:$PORT/Bench.dmg" -link "http://127.0.0.1:$PORT/" \
 	-archive "$WORK/server/Bench.dmg" -signature "$signature" -public-key "$public" \
-	-notes "$WORK/notes.md" -o "$WORK/server/appcast.xml" || { fail "build/appcast refused the update"; finish; }
+	-notes "$WORK/notes.md" -history "$WORK/releases.json" -o "$WORK/server/appcast.xml" || { fail "build/appcast refused the update"; finish; }
 printf '%s\n' "$private" | bin/sparkle/bin/sign_update --ed-key-file - "$WORK/server/appcast.xml" >/dev/null ||
 	{ fail "sign_update couldn't sign the appcast"; finish; }
 cp "$WORK/server/appcast.xml" "$OUT/appcast.xml"
@@ -220,6 +250,17 @@ if wait_for_button "Install Update" 30; then
 	log "Tick boxes: $(printf '%s' "$boxes" | tr '\n' '|')"
 	if printf '%s' "$boxes" | grep -qi "automatically"; then
 		fail "check 2: Sparkle's window offers to install updates automatically"
+	fi
+	# The release notes show the changes since the installed version, and
+	# only those.
+	notes="$(text_of AXTextArea)"
+	printf '%s\n' "$notes" >"$OUT/release-notes.txt"
+	log "Release notes: $(printf '%s' "$notes" | tr '\n' '|')"
+	if printf '%s' "$notes" | grep -q "Bench $NEW" && printf '%s' "$notes" | grep -q "A change in 9.9.0" &&
+		! printf '%s' "$notes" | grep -q "9\.8\.0" && ! printf '%s' "$notes" | grep -q "9\.7\.0"; then
+		log "Check 2 passed: the release notes have $NEW and 9.9.0, and not $OLD or older"
+	else
+		fail "check 2: the release notes aren't those of $NEW and 9.9.0 alone; see release-notes.txt"
 	fi
 else
 	shot "no-sparkle-window"

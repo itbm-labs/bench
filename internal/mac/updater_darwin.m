@@ -13,7 +13,9 @@
 // delegate takes over only the news of a version that a daily look finds
 // (Sparkle's gentle reminders), which goes to Go for the status bar's
 // notice, so that Sparkle never interrupts with a window of its own. The
-// notice's Install… shows Sparkle's window for that version.
+// notice's Install… shows Sparkle's window for that version. The delegate
+// also cuts the release notes in that window to the versions newer than the
+// installed one.
 //
 // Sparkle runs on the main thread. Go calls these functions from any
 // thread; each sends its work to the main thread and returns at once.
@@ -58,6 +60,70 @@ static const NSInteger BenchSparkleInstallationAuthorizeLater = 4008;
 // be free, and how often it looks whether it is.
 static const NSTimeInterval BenchSparkleWait = 30;
 static const NSTimeInterval BenchSparkleWaitStep = 0.25;
+
+// benchCompareVersions compares two versions such as 0.2.1, number by
+// number: a missing number counts as 0.
+static NSComparisonResult benchCompareVersions(NSString *a, NSString *b) {
+	NSArray<NSString *> *pa = [a componentsSeparatedByString:@"."];
+	NSArray<NSString *> *pb = [b componentsSeparatedByString:@"."];
+	NSUInteger n = MAX(pa.count, pb.count);
+	for (NSUInteger i = 0; i < n; i++) {
+		NSInteger x = i < pa.count ? pa[i].integerValue : 0;
+		NSInteger y = i < pb.count ? pb[i].integerValue : 0;
+		if (x != y) {
+			return x < y ? NSOrderedAscending : NSOrderedDescending;
+		}
+	}
+	return NSOrderedSame;
+}
+
+// benchNotesEnd returns where the release notes' sections for versions
+// newer than installed end: at the start of the first "Bench <version>"
+// heading line of the installed version or an older one, without the empty
+// lines before it. It returns NSNotFound if every section is newer, if
+// none is, or if installed isn't a version, so that Sparkle shows all the
+// notes.
+static NSUInteger benchNotesEnd(NSString *text, NSString *installed) {
+	static NSRegularExpression *heading;
+	static NSRegularExpression *version;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		heading = [NSRegularExpression regularExpressionWithPattern:@"^\\s*Bench (\\d+(?:\\.\\d+){1,2})\\s*$" options:0 error:nil];
+		version = [NSRegularExpression regularExpressionWithPattern:@"^\\d+(?:\\.\\d+){1,2}$" options:0 error:nil];
+	});
+	NSString *mine = [installed stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+	if ([version firstMatchInString:mine options:0 range:NSMakeRange(0, mine.length)] == nil) {
+		return NSNotFound;
+	}
+	__block NSUInteger end = NSNotFound;
+	__block BOOL newer = NO;
+	[text enumerateSubstringsInRange:NSMakeRange(0, text.length)
+	                         options:NSStringEnumerationByLines
+	                      usingBlock:^(NSString *line, NSRange lineRange, NSRange enclosingRange, BOOL *stop) {
+		(void)enclosingRange;
+		NSTextCheckingResult *m = [heading firstMatchInString:line options:0 range:NSMakeRange(0, line.length)];
+		if (m == nil) {
+			return;
+		}
+		NSString *v = [line substringWithRange:[m rangeAtIndex:1]];
+		if (benchCompareVersions(v, mine) == NSOrderedDescending) {
+			newer = YES;
+			return;
+		}
+		if (newer) {
+			end = lineRange.location;
+		}
+		*stop = YES;
+	}];
+	if (end == NSNotFound) {
+		return NSNotFound;
+	}
+	NSCharacterSet *space = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+	while (end > 0 && [space characterIsMember:[text characterAtIndex:end - 1]]) {
+		end--;
+	}
+	return end;
+}
 
 // BenchUpdaterDelegate is Sparkle's updater delegate and its standard user
 // driver's delegate.
@@ -120,6 +186,20 @@ static const NSTimeInterval BenchSparkleWaitStep = 0.25;
 
 - (void)standardUserDriverWillFinishUpdateSession {
 	benchUpdateFinished();
+}
+
+// The release notes have a section for each release, newest first, each
+// with a "Bench <version>" heading (build/appcast). Sparkle shows only the
+// sections of versions newer than the installed one, so that a person who
+// skipped versions sees all the changes since theirs, and only those.
+- (nullable NSAttributedString *)standardUserDriverWillShowReleaseNotesText:(NSAttributedString *)releaseNotesAttributedString forUpdate:(id)update withBundleDisplayVersion:(NSString *)bundleDisplayVersion bundleVersion:(NSString *)bundleVersion {
+	(void)update;
+	(void)bundleVersion;
+	NSUInteger end = benchNotesEnd(releaseNotesAttributedString.string, bundleDisplayVersion);
+	if (end == NSNotFound) {
+		return nil;
+	}
+	return [releaseNotesAttributedString attributedSubstringFromRange:NSMakeRange(0, end)];
 }
 
 @end

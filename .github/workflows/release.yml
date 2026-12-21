@@ -237,6 +237,10 @@ jobs:
           else
             echo "A build of $GITHUB_SHA, not a release." >"$notes"
           fi
+          # The earlier releases' notes go in the appcast too, so that
+          # someone who skipped versions sees all the changes since theirs.
+          history="$RUNNER_TEMP/releases.json"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" >"$history"
           signature="$(printf '%s\n' "$SPARKLE_PRIVATE_KEY" | bin/sparkle/bin/sign_update --ed-key-file - -p dist/Bench.dmg)"
           go run ./build/appcast \
             -version "$VERSION" \
@@ -244,7 +248,7 @@ jobs:
             -url "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Bench.dmg" \
             -link "https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag" \
             -archive dist/Bench.dmg -signature "$signature" -public-key "$PUBLIC_KEY" \
-            -notes "$notes" -o dist/appcast.xml
+            -notes "$notes" -history "$history" -o dist/appcast.xml
           printf '%s\n' "$SPARKLE_PRIVATE_KEY" | bin/sparkle/bin/sign_update --ed-key-file - dist/appcast.xml
           printf '%s\n' "$SPARKLE_PRIVATE_KEY" | bin/sparkle/bin/sign_update --ed-key-file - --verify dist/appcast.xml
           cat dist/appcast.xml
