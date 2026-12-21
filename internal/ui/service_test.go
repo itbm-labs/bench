@@ -388,7 +388,7 @@ func documentedMethods(t *testing.T) []string {
 	}
 	section, _, _ = strings.Cut(section, "\n### ")
 	var names []string
-	for _, line := range strings.Split(section, "\n") {
+	for line := range strings.SplitSeq(section, "\n") {
 		if !strings.HasPrefix(line, "| `") {
 			continue
 		}
@@ -441,8 +441,8 @@ func signature(ft reflect.Type) string {
 		parts = append(parts, ft.In(i).String())
 	}
 	parts = append(parts, "->")
-	for i := range ft.NumOut() {
-		parts = append(parts, ft.Out(i).String())
+	for out := range ft.Outs() {
+		parts = append(parts, out.String())
 	}
 	return strings.Join(parts, ", ")
 }

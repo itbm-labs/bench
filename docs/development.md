@@ -232,8 +232,8 @@ install instead.
 | Linux | `ubuntu-24.04` (Playwright 1.56.1 does not support 26.04) | `gofmt` check, `go vet ./...`, `go test -race ./...`, `go vet` and `go test` with `-tags server`, building the browser preview, and the browser tests. |
 | macOS | `macos-15` (Apple silicon) | `go vet ./...`, `go test ./...`, `go build ./cmd/bench` (which compiles `internal/mac` and the Wails app), and `make app SIGN_IDENTITY=-`, to check that `Bench.app` assembles and signs. Then it runs `bench version` and `bench layout` from the bundle, to check that the signed binary starts under the hardened runtime. Last, it assembles `Bench.app` again with Sparkle and an update key made for the run, and checks Sparkle's signatures and entitlements. |
 
-The repository is private and macOS minutes cost more, so the macOS job
-waits for the Linux job and doesn't repeat its checks. A push to a pull
+A macOS runner costs more than a Linux one, so the macOS job waits for the
+Linux job and doesn't repeat its checks. A push to a pull
 request's branch starts a run for the push and another for the pull request;
 only the push run has a macOS job, unless the pull request comes from a fork.
 If a step fails, the Linux job keeps the browser tests' screenshots as an

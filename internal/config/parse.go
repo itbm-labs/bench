@@ -226,8 +226,7 @@ func (l *locator) syntaxProblem(err error) Problem {
 // decodeProblem turns an error from decoding a file into a Config, such as
 // a wrong type, into a problem.
 func (l *locator) decodeProblem(err error) Problem {
-	var de *toml.DecodeError
-	if errors.As(err, &de) {
+	if de, ok := errors.AsType[*toml.DecodeError](err); ok {
 		line, col := de.Position()
 		off := l.offset(line, col)
 		s, _ := l.at(off)
@@ -245,8 +244,7 @@ func (l *locator) decodeProblem(err error) Problem {
 			Message: fmt.Sprintf("%s (line %d, column %d)", plainMessage(de), line, col),
 		}
 	}
-	var dur *durationError
-	if errors.As(err, &dur) {
+	if dur, ok := errors.AsType[*durationError](err); ok {
 		// A launch_timeout that isn't a string reaches Duration without a
 		// position, so find it.
 		const field = "settings.launch_timeout"

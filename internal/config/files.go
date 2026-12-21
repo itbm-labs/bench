@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/itbm/bench/internal/atomicfile"
 )
 
 // File names in the support folder.
@@ -107,7 +109,7 @@ func LoadFile(path string, first func() []byte) (cfg *Config, problems []Problem
 	if first != nil {
 		data = first()
 	}
-	if err := writeFileAtomic(path, data, filePerm); err != nil {
+	if err := atomicfile.Write(path, data, filePerm); err != nil {
 		return nil, nil, nil, fmt.Errorf("writing the default config: %w", err)
 	}
 	cfg, problems, err = Parse(data)
@@ -256,7 +258,7 @@ func KeepGood(path string, data []byte) error {
 	if old, err := os.ReadFile(path); err == nil && bytes.Equal(old, data) {
 		return nil
 	}
-	if err := writeFileAtomic(path, data, filePerm); err != nil {
+	if err := atomicfile.Write(path, data, filePerm); err != nil {
 		return fmt.Errorf("keeping a copy of the config: %w", err)
 	}
 	return nil
@@ -308,11 +310,11 @@ func replace(path string, data []byte, check func(old Sum) error) error {
 		if info, err := os.Stat(target); err == nil {
 			perm = info.Mode().Perm()
 		}
-		if err := writeFileAtomic(path+".bak", old, perm); err != nil {
+		if err := atomicfile.Write(path+".bak", old, perm); err != nil {
 			return fmt.Errorf("keeping a copy of the previous config: %w", err)
 		}
 	}
-	if err := writeFileAtomic(target, data, perm); err != nil {
+	if err := atomicfile.Write(target, data, perm); err != nil {
 		return fmt.Errorf("saving the config: %w", err)
 	}
 	return nil
@@ -342,53 +344,4 @@ func danglingLink(path string) error {
 		return fmt.Errorf("%s is a link to %s, which isn't there", path, target)
 	}
 	return fmt.Errorf("%s is a link to a file that isn't there", path)
-}
-
-// writeFileAtomic writes data to a temporary file in path's folder and
-// renames it over path, so that readers see the old file or the new one,
-// never part of either. It creates the folder if needed.
-func writeFileAtomic(path string, data []byte, perm os.FileMode) (err error) {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, dirPerm); err != nil {
-		return fmt.Errorf("creating %s: %w", dir, err)
-	}
-	f, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*.tmp")
-	if err != nil {
-		return fmt.Errorf("creating a temporary file in %s: %w", dir, err)
-	}
-	tmp := f.Name()
-	defer func() {
-		if err != nil {
-			_ = f.Close()
-			_ = os.Remove(tmp)
-		}
-	}()
-	if _, err := f.Write(data); err != nil {
-		return fmt.Errorf("writing %s: %w", tmp, err)
-	}
-	if err := f.Chmod(perm); err != nil {
-		return fmt.Errorf("setting the permissions of %s: %w", tmp, err)
-	}
-	if err := f.Sync(); err != nil {
-		return fmt.Errorf("flushing %s: %w", tmp, err)
-	}
-	if err := f.Close(); err != nil {
-		return fmt.Errorf("closing %s: %w", tmp, err)
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		return fmt.Errorf("replacing %s: %w", path, err)
-	}
-	syncDir(dir)
-	return nil
-}
-
-// syncDir flushes a folder's entries, so that a rename survives a power cut.
-// Not every file system supports it, so failures are ignored.
-func syncDir(dir string) {
-	d, err := os.Open(dir)
-	if err != nil {
-		return
-	}
-	_ = d.Sync()
-	_ = d.Close()
 }

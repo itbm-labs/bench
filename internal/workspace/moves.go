@@ -25,19 +25,9 @@ func (m *Model) Move(id string, ti int, paneID string, zone layout.Zone) (bool, 
 // adding a sibling to the top-level row, so that the two still appear side
 // by side.
 func (m *Model) move(id string, ti int, paneID string, zone layout.Zone, stackView bool) (bool, error) {
-	t := m.Tab(ti)
-	if t == nil {
-		return false, errNoTab(ti)
-	}
-	if m.Items[id] == nil {
-		return false, errGone
-	}
-	if t.Pane(paneID) == nil {
-		return false, errNoPane
-	}
-	fromTab, from := ti, m.PaneIn(ti, id)
-	if from == nil {
-		fromTab, from = m.Where(id)
+	t, fromTab, from, err := m.checkMove(id, ti, paneID)
+	if err != nil {
+		return false, err
 	}
 	switch zone {
 	case layout.Center:
@@ -110,6 +100,26 @@ func (m *Model) SplitEmpty(ti int, paneID string, zone layout.Zone, stackView bo
 	return fresh.ID, nil
 }
 
+// checkMove checks that item id can go to a pane of the tab at index ti, and
+// returns the tab, and where the item is now: its place in that tab, if it's
+// in it, or else in the first tab that has it, or nil for none.
+func (m *Model) checkMove(id string, ti int, paneID string) (t *Tab, fromTab int, from *layout.Node, err error) {
+	t = m.Tab(ti)
+	switch {
+	case t == nil:
+		return nil, -1, nil, errNoTab(ti)
+	case m.Items[id] == nil:
+		return nil, -1, nil, errGone
+	case t.Pane(paneID) == nil:
+		return nil, -1, nil, errNoPane
+	}
+	if from = m.PaneIn(ti, id); from != nil {
+		return t, ti, from, nil
+	}
+	fromTab, from = m.Where(id)
+	return t, fromTab, from, nil
+}
+
 // MoveAt moves an item into a pane of tab ti at index at among the pane's
 // other items (at the end if at is out of range), and shows it there,
 // focusing the pane. Moving it along its own pane only changes the pane's
@@ -120,19 +130,9 @@ func (m *Model) SplitEmpty(ti int, paneID string, zone layout.Zone, stackView bo
 // panes and their sizes. It reports false, changing nothing, if the item
 // is at that place already.
 func (m *Model) MoveAt(id string, ti int, paneID string, at int, keep bool) (bool, error) {
-	t := m.Tab(ti)
-	if t == nil {
-		return false, errNoTab(ti)
-	}
-	if m.Items[id] == nil {
-		return false, errGone
-	}
-	if t.Pane(paneID) == nil {
-		return false, errNoPane
-	}
-	fromTab, from := ti, m.PaneIn(ti, id)
-	if from == nil {
-		fromTab, from = m.Where(id)
+	t, fromTab, from, err := m.checkMove(id, ti, paneID)
+	if err != nil {
+		return false, err
 	}
 	if from != nil && fromTab == ti && from.ID == paneID {
 		others := without(from.Items, id)

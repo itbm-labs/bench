@@ -1208,20 +1208,16 @@ func TestConcurrentUse(t *testing.T) {
 	}
 	var wg sync.WaitGroup
 	for i := range 4 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for j := range 25 {
 				w.m.Apply(plans[(i+j)%2])
 				w.m.IsParked(a.ID)
 				w.m.Docked(b.ID)
 				w.m.Parked()
 			}
-		}()
+		})
 	}
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		for range 200 {
 			select {
 			case ev := <-w.f.Events():
@@ -1229,7 +1225,7 @@ func TestConcurrentUse(t *testing.T) {
 			default:
 			}
 		}
-	}()
+	})
 	wg.Wait()
 	if err := w.m.RestoreAll(); err != nil {
 		t.Fatal(err)

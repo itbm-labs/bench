@@ -233,7 +233,7 @@ func TestReadBundleSurvivesDamagedBinaryPlists(t *testing.T) {
 	// Damaged references and counts, and truncated files, must be errors,
 	// not panics.
 	good := bplistWith([]bplistObject{{str: "leaf"}, {refs: []int{0, 0}}})
-	for cut := 0; cut < len(good); cut++ {
+	for cut := range good {
 		damaged := bytes.Clone(good)
 		damaged[cut] ^= 0xFF
 		for _, data := range [][]byte{damaged, good[:cut], append([]byte("bplist00"), good[cut:]...)} {

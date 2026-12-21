@@ -264,7 +264,7 @@ func (e *Engine) arrangeLocked(o arrangeOpts) {
 	// minimised by the user: the pane gets the keyboard back once it's
 	// arranged (see minimise.go).
 	refocus := false
-	for pass := 0; pass < 2; pass++ {
+	for pass := range 2 {
 		ds := e.displaysLocked()
 		if e.updateHeadersLocked(ds...) {
 			ds = e.displaysLocked()

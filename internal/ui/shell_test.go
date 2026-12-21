@@ -140,6 +140,24 @@ func TestSetAppearance(t *testing.T) {
 	}
 }
 
+// TestWindows checks that a new appearance reaches every window, the
+// displays' windows too.
+func TestWindows(t *testing.T) {
+	s := newAppShell(nil, nil)
+	if got := s.windows(); len(got) != 0 {
+		t.Errorf("%d windows before any opens", len(got))
+	}
+	s.main = &application.WebviewWindow{}
+	screen, terminal := &application.WebviewWindow{}, &application.WebviewWindow{}
+	s.screens["display-7"] = &screenWindow{w: screen, key: "display-7"}
+	s.terms["b1"] = terminal
+	s.ack = &application.WebviewWindow{}
+	want := []*application.WebviewWindow{s.main, screen, terminal, s.ack}
+	if got := s.windows(); !slices.Equal(got, want) {
+		t.Errorf("windows = %p, want %p", got, want)
+	}
+}
+
 // TestMainWindowCompactTitleBar checks that the compact density's title bar
 // is the unified compact toolbar's shorter band, which keeps the traffic
 // lights centred in it, and is otherwise the hidden inset one.

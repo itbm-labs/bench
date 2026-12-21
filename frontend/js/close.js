@@ -157,7 +157,7 @@ function busyText(busy) {
 // closeTabTitle is the question before closing a tab, in one sentence,
 // with what closes: "Close Plan and its 2 windows?", or on the only tab,
 // which stays, "Close the 2 windows in Plan?".
-export function closeTabTitle(name, q) {
+function closeTabTitle(name, q) {
   const what = list([count(q.windows, 'window'), count(q.pages, 'page'), count(q.terminals, 'terminal')].filter(Boolean));
   if (q.only) return what ? 'Close the ' + what + ' in ' + name + '?' : 'Close everything in ' + name + '?';
   return what ? 'Close ' + name + ' and its ' + what + '?' : 'Close ' + name + '?';
@@ -165,14 +165,14 @@ export function closeTabTitle(name, q) {
 
 // closeTabText is what the question before closing a tab always says: the
 // terminals that are running something, which closing ends, if any.
-export function closeTabText(q) {
+function closeTabText(q) {
   return (q.busy || []).length ? busyText(q.busy) : '';
 }
 
 // closeTabDetails is what the question's Details show: what stays, what
 // won't come back, even with Undo, and that apps can still ask about
 // unsaved changes.
-export function closeTabDetails(q) {
+function closeTabDetails(q) {
   const parts = [];
   if (q.stay === 1) parts.push('The one that\'s also in another tab stays there.');
   else if (q.stay > 1) parts.push('The ' + q.stay + ' that are also in other tabs stay there.');
@@ -194,7 +194,7 @@ export function closeTabDetails(q) {
 
 // closeItemText is the question before closing a terminal that's running
 // something.
-export function closeItemText(q) {
+function closeItemText(q) {
   const t = (q.busy || [])[0] || {};
   const what = t.running || t.title || 'A program';
   return '“' + what + '” is still running in ' + (t.title && t.title !== what ? '“' + t.title + '”' : 'this terminal') + '. Close the terminal and end it?';

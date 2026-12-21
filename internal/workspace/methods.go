@@ -280,18 +280,18 @@ func (e *Engine) moveItemLocked(itemID string, tab int, paneID, zone string) err
 	return nil
 }
 
-// ShowSideBySide is Show side by side for an item of the current tab in
-// the "tabs" view, which shows the tab as one pane, without its splits.
-// Rather than refuse, Bench changes to the wide layout, as choosing Wide
-// does, so that the tab shows its panes, and shows the item there, in
-// focus. A tab of two or more panes then shows the item in its own pane,
-// beside the others, and keeps its tree, so that choosing Auto again gives
-// back the view from before. A tab of one pane would show nothing side by
-// side even then, so the item gets a pane of its own on the right, as
-// Split Right gives it in the wide layout. The toast says
-// how to go back, with Undo, which puts back the layout and the tab's
-// panes. Outside the "tabs" view, it's Show side by side as the wide
-// layout has it: MoveItem to the right edge of the item's pane.
+// ShowSideBySide is Show side by side for an item of the current tab in the
+// "tabs" view, which shows the tab as one pane, without its splits. Rather
+// than refuse, Bench changes to the wide layout, as choosing Wide does, so
+// that the tab shows its panes, and shows the item there, in focus. A tab
+// of two or more panes then shows the item in its own pane, beside the
+// others, and keeps its tree, so that choosing Auto again gives back the
+// view from before. A tab of one pane would show nothing side by side even
+// then, so the item gets a pane of its own on the right, as Split Right
+// gives it in the wide layout. The toast says how to go back, with Undo,
+// which puts back the layout and the tab's panes. Outside the "tabs" view,
+// it's Show side by side as the wide layout has it: MoveItem to the right
+// edge of the item's pane.
 func (e *Engine) ShowSideBySide(itemID string) error {
 	e.lock()
 	defer e.unlock()
@@ -363,7 +363,8 @@ func (e *Engine) MoveItemAt(itemID string, tab int, paneID string, index int) er
 	if it == nil {
 		return errGone
 	}
-	to, at := paneID, -1
+	var at int
+	to := paneID
 	keep := paneID == layout.CompactPaneID && e.isTabsView(t)
 	if keep {
 		to, at = e.compactPlaceLocked(t, itemID, index)
@@ -658,10 +659,10 @@ func (e *Engine) focusedShownLocked() string {
 
 // stackViewLocked reports whether a tab is shown in the stack view, which
 // shows the tab's top-level row as a column: the stack small-screen setting
-// on a small screen. Splitting a pane of that row left or right must then
+// in a window that counts as a small screen. Splitting a pane of that row left or right must then
 // nest, to look side by side (see Model.move).
 func (e *Engine) stackViewLocked(t *Tab) bool {
-	return e.sizeClassLocked() == layout.Compact && (t.SmallScreens == layout.Stack || t.SmallScreens == "")
+	return e.sizeClassInLocked(e.winOfTabLocked(t)) == layout.Compact && (t.SmallScreens == layout.Stack || t.SmallScreens == "")
 }
 
 // directionOf checks a direction.
@@ -899,17 +900,24 @@ func (e *Engine) SetOverlay(open bool) error {
 	return nil
 }
 
-// setOverlayLocked turns raised mode on or off. Lowered after the jump
-// shortcut opened the palette, Bench gives the keyboard back to the App
-// window that had it, unless something has taken the focus since
-// (refocusAfterJumpLocked).
+// setOverlayLocked turns raised mode on or off for the main window.
 func (e *Engine) setOverlayLocked(open bool) {
 	if open {
 		e.useWindowLocked(nil)
 	}
 	e.mainRaised = open
-	e.noteOverlayLocked()
 	e.p.SetRaised(open)
+	e.overlayChangedLocked(open)
+}
+
+// overlayChangedLocked does what follows one of Bench's windows being raised
+// (open) or lowered. Settings may be open in any of them, and so may the
+// jump palette, so what follows their closing waits until no window is
+// raised: lowered after the jump shortcut opened the palette, Bench gives
+// the keyboard back to the App window that had it, unless something has
+// taken the focus since (refocusAfterJumpLocked).
+func (e *Engine) overlayChangedLocked(open bool) {
+	e.noteOverlayLocked()
 	if open {
 		// Nothing can be dropped onto a raised Bench (dropsAllowedLocked).
 		e.endDragLocked()
@@ -920,13 +928,16 @@ func (e *Engine) setOverlayLocked(open bool) {
 		e.checkConfigLocked()
 		return
 	}
-	// Settings ▸ Keyboard has closed, so it isn't recording a shortcut,
-	// and Settings isn't previewing anything.
-	e.pauseShortcutsLocked(false)
-	e.endPreviewLocked()
-	refocus := e.jump.itemID != "" && e.focusSeq.Load() == e.jump.seq
-	if !refocus {
-		e.jump = jumpNote{}
+	refocus := false
+	if !e.overlay {
+		// Settings ▸ Keyboard has closed, so it isn't recording a shortcut,
+		// and Settings isn't previewing anything.
+		e.pauseShortcutsLocked(false)
+		e.endPreviewLocked()
+		refocus = e.jump.itemID != "" && e.focusSeq.Load() == e.jump.seq
+		if !refocus {
+			e.jump = jumpNote{}
+		}
 	}
 	e.arrangeLocked(arrangeOpts{})
 	e.focusWebLaterLocked()
@@ -954,14 +965,14 @@ func (e *Engine) refocusLaterLocked() {
 // focused pane shows an App window that has the keyboard: its app is
 // frontmost and it's the app's focused window, not another of the app's
 // windows, such as one not in a tab or a dialog. The shell then activates
-// Bench to show the palette, so the
-// window loses the keyboard. If the palette closes without anything taking
-// the focus, as with Escape, a click outside it, or the shortcut again,
-// Bench gives the keyboard back to the window (refocusAfterJumpLocked). A
-// Web item's view and a terminal get it back without this: Bench's window
-// remembers the view that had it, and the frontend the terminal. The
-// shortcut pressed while the palette is open, which closes it, keeps the
-// note, and so does the shortcut pressed while a native menu is open.
+// Bench to show the palette, so the window loses the keyboard. If the
+// palette closes without anything taking the focus, as with Escape, a click
+// outside it, or the shortcut again, Bench gives the keyboard back to the
+// window (refocusAfterJumpLocked). A Web item's view and a terminal get it
+// back without this: Bench's window remembers the view that had it, and the
+// frontend the terminal. The shortcut pressed while the palette is open,
+// which closes it, keeps the note, and so does the shortcut pressed while a
+// native menu is open.
 func (e *Engine) noteJumpLocked() {
 	if e.menuOrDialogLocked() {
 		return

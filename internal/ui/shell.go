@@ -529,10 +529,10 @@ func onceNative(w *application.WebviewWindow, f func(nsWindow unsafe.Pointer)) {
 // openMain creates Bench's main window, on the screen that start names.
 // Closing it hides it, until Bench quits; the menu bar item's Show Bench,
 // the jump shortcut, and clicking Bench in the Dock (reopen) bring it back.
-// attach, if not nil, gets the window once it has an
-// NSWindow, when it's first shown or focused or its page has loaded the
-// Wails runtime. If start says to fill the screen, fill, if not nil, gets
-// the window on the main thread before it's first shown, to fill it.
+// attach, if not nil, gets the window once it has an NSWindow, when it's
+// first shown or focused or its page has loaded the Wails runtime. If start
+// says to fill the screen, fill, if not nil, gets the window on the main
+// thread before it's first shown, to fill it.
 func (s *appShell) openMain(start workspace.WindowStart, attach, fill func(*application.WebviewWindow)) {
 	s.lookMu.Lock()
 	s.appearance = start.Appearance
@@ -1256,9 +1256,8 @@ func (s *appShell) keepLook(nsWindow unsafe.Pointer) {
 	s.applyAppearance(nsWindow, s.look().appearance)
 }
 
-// setAppearance gives Bench's windows the appearance setting: the main
-// window, popped-out terminals' windows, and Acknowledgements, each of
-// whose pages follows its window's appearance. A window that has no
+// setAppearance gives Bench's windows (windows), whose pages follow their
+// window's appearance, the appearance setting. A window that has no
 // NSWindow yet gets it once it has one (keepLook). It doesn't wait for the
 // main thread.
 func (s *appShell) setAppearance(appearance string) {
@@ -1269,18 +1268,33 @@ func (s *appShell) setAppearance(appearance string) {
 	if same || s.quitting.Load() {
 		return
 	}
-	windows := []*application.WebviewWindow{s.main}
+	for _, w := range s.windows() {
+		s.keepLook(w.NativeWindow())
+	}
+}
+
+// windows returns Bench's open windows: the main window, the displays'
+// windows, the terminals' own windows, the drop-down's among them, and
+// Acknowledgements.
+func (s *appShell) windows() []*application.WebviewWindow {
+	var out []*application.WebviewWindow
+	if s.main != nil {
+		out = append(out, s.main)
+	}
+	s.screenMu.Lock()
+	for _, sw := range s.screens {
+		out = append(out, sw.w)
+	}
+	s.screenMu.Unlock()
 	s.termMu.Lock()
 	for _, w := range s.terms {
-		windows = append(windows, w)
+		out = append(out, w)
 	}
 	s.termMu.Unlock()
 	s.ackMu.Lock()
-	windows = append(windows, s.ack)
-	s.ackMu.Unlock()
-	for _, w := range windows {
-		if w != nil {
-			s.keepLook(w.NativeWindow())
-		}
+	defer s.ackMu.Unlock()
+	if s.ack != nil {
+		out = append(out, s.ack)
 	}
+	return out
 }

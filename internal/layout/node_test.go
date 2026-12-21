@@ -122,13 +122,12 @@ func TestFind(t *testing.T) {
 		if node != nil && node.ID != tt.id {
 			t.Errorf("Find(%q) found %q", tt.id, node.ID)
 		}
-		if got := ""; parent != nil {
+		got := ""
+		if parent != nil {
 			got = parent.ID
-			if got != tt.parent {
-				t.Errorf("Find(%q) parent = %q, want %q", tt.id, got, tt.parent)
-			}
-		} else if tt.parent != "" {
-			t.Errorf("Find(%q) parent = nil, want %q", tt.id, tt.parent)
+		}
+		if got != tt.parent {
+			t.Errorf("Find(%q) parent = %q, want %q", tt.id, got, tt.parent)
 		}
 	}
 	if node, parent, index := Find(nil, "p1"); node != nil || parent != nil || index != -1 {

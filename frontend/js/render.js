@@ -493,11 +493,11 @@ function inTab(view, itemId, ti) {
 
 // dropStale closes a menu, the add dialog, Tab properties, or the field
 // that renames a tab or sub-tab, whose subject has gone, such as a window
-// that closed, a tab deleted elsewhere,
-// a tab that Go has switched away from (with a global shortcut, the menu
-// bar item, or focus following), or the web page that the add dialog waits
-// to put a web app in the place of, which the web app may have taken. It
-// opens and closes the overview of every tab for Go's hold, too.
+// that closed, a tab deleted elsewhere, a tab that Go has switched away
+// from (with a global shortcut, the menu bar item, or focus following), or
+// the web page that the add dialog waits to put a web app in the place of,
+// which the web app may have taken. It opens and closes the overview of
+// every tab for Go's hold, too.
 function dropStale(view, ui) {
   // Focus goes back to the control that opened what closes, after this
   // render, if it's still there and focus was inside what closed (and
@@ -1260,10 +1260,10 @@ function countText(view, tab) {
 // counts, a note that a pane is zoomed, which shows every pane again when
 // clicked, a note of the windows that need attention, the layout in use,
 // the notices, or, with none, a button for the recent messages, and the key
-// hints. When there's no room, the notice and
-// then the layout are cut short, and the key hints go (see styles.css).
-// Why the layout is in use is in the layout's tooltip, and clicking it
-// says so too, so that it isn't only for those who hover.
+// hints. When there's no room, the notice and then the layout are cut
+// short, and the key hints go (see styles.css). Why the layout is in use is
+// in the layout's tooltip, and clicking it says so too, so that it isn't
+// only for those who hover.
 function renderStatus(view) {
   const tab = currentTab(view);
   if (!tab) return '';

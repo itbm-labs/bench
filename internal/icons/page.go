@@ -117,7 +117,7 @@ func readable(l Link) bool {
 	if t == "image/svg+xml" || strings.Contains(strings.ToLower(l.Rel), "mask-icon") {
 		return false
 	}
-	u, err := url.Parse(l.Href)
+	u, err := url.Parse(strings.TrimSpace(l.Href))
 	return err == nil && !strings.HasSuffix(strings.ToLower(u.Path), ".svg")
 }
 
@@ -125,7 +125,7 @@ func readable(l Link) bool {
 // "16x16 32x32", or 0 if it names none, as for "any".
 func largestSize(sizes string) int {
 	largest := 0
-	for _, s := range strings.Fields(strings.ToLower(sizes)) {
+	for s := range strings.FieldsSeq(strings.ToLower(sizes)) {
 		w, _, ok := strings.Cut(s, "x")
 		if n, err := strconv.Atoi(w); ok && err == nil && n > largest {
 			largest = n
@@ -137,7 +137,8 @@ func largestSize(sizes string) int {
 // iconAddress returns an icon's address if Bench may fetch it: http or
 // https, or a data: address of an image other than SVG.
 func iconAddress(href string) (string, bool) {
-	u, err := url.Parse(strings.TrimSpace(href))
+	href = strings.TrimSpace(href)
+	u, err := url.Parse(href)
 	if err != nil {
 		return "", false
 	}

@@ -15,7 +15,6 @@ import (
 	"syscall"
 
 	"github.com/itbm/bench/internal/config"
-	"github.com/itbm/bench/internal/layout"
 	"github.com/itbm/bench/internal/mac"
 	"github.com/itbm/bench/internal/term"
 	"github.com/itbm/bench/internal/ui"
@@ -271,28 +270,10 @@ func forwardToBench(dir string, args []string) error {
 
 // consoleEmitter is the headless engine's Emitter: it prints toasts and
 // drops everything else, as there's no frontend.
-type consoleEmitter struct{ w io.Writer }
+type consoleEmitter struct {
+	workspace.NopEmitter
+	w io.Writer
+}
 
-func (consoleEmitter) State(workspace.View)                   {}
-func (e consoleEmitter) Toast(message string)                 { fmt.Fprintln(e.w, message) }
-func (e consoleEmitter) ActionToast(t workspace.Toast)        { fmt.Fprintln(e.w, t.Text) }
-func (consoleEmitter) Command(workspace.Command)              {}
-func (consoleEmitter) TermData(workspace.TermData)            {}
-func (consoleEmitter) PopOutTerminal(string, string) error    { return nil }
-func (consoleEmitter) CloseTerminalWindow(string)             {}
-func (consoleEmitter) ShowDropdown(string, string, int) error { return nil }
-func (consoleEmitter) HideDropdown(string)                    {}
-func (consoleEmitter) MenuBar(workspace.MenuBar)              {}
-func (consoleEmitter) BringForward()                          {}
-func (consoleEmitter) ShortcutsChanged()                      {}
-func (consoleEmitter) PauseShortcuts(bool)                    {}
-func (consoleEmitter) FillScreen()                            {}
-func (consoleEmitter) MoveToScreen(layout.Rect, bool)         {}
-func (consoleEmitter) Quit()                                  {}
-func (consoleEmitter) Relaunch()                              {}
-func (consoleEmitter) Appearance(string)                      {}
-func (consoleEmitter) ScreenWindows([]workspace.ScreenWindow) {}
-
-// CheckShortcuts says nothing about the shortcuts: the headless engine
-// registers none.
-func (consoleEmitter) CheckShortcuts(map[string]string) []workspace.ShortcutView { return nil }
+func (e consoleEmitter) Toast(message string)          { fmt.Fprintln(e.w, message) }
+func (e consoleEmitter) ActionToast(t workspace.Toast) { fmt.Fprintln(e.w, t.Text) }

@@ -5,6 +5,7 @@ package ui
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -337,9 +338,7 @@ func suggest(name string, p problem, working map[string]string, def string,
 func fits(name, value string, working map[string]string, others int,
 	avoid func(shortcuts.Binding) bool, free func([]string) bool) bool {
 	fields := make(map[string]string, len(working))
-	for k, v := range working {
-		fields[k] = v
-	}
+	maps.Copy(fields, working)
 	fields[name] = value
 	bindings, errs := shortcuts.Bindings(shortcuts.FromFields(fields))
 	if countField(errs, name) > 0 || len(errs) > others {
@@ -356,8 +355,9 @@ func fits(name, value string, working map[string]string, others int,
 // may not: one for each field with a problem in config.toml, then one for
 // each field with shortcuts that couldn't be registered, that switch input
 // sources, that macOS usually keeps for itself, or that every Mac app uses,
-// and one for those that VoiceOver uses. Each names the problem and the suggestion, and has a
-// button to use it, and one to open Settings ▸ Keyboard.
+// and one for those that VoiceOver uses. Each names the problem and the
+// suggestion, and has a button to use it, and one to open Settings ▸
+// Keyboard.
 func shortcutNotices(checks []fieldCheck) []workspace.NoticeView {
 	var notices []workspace.NoticeView
 	add := func(text string, fields []string) {
@@ -372,18 +372,12 @@ func shortcutNotices(checks []fieldCheck) []workspace.NoticeView {
 			if c.problem != kind {
 				continue
 			}
-			var text string
+			text := c.view.Problem
 			switch kind {
 			case problemField:
 				text = fieldErrorNotice(c.err)
 			case problemTaken:
 				text = fmt.Sprintf("Couldn't register %s (%s).", displays(c.group), reason(c.group))
-			case problemInputSource:
-				text = fmt.Sprintf("macOS uses %s to switch input sources, so Bench won't see %s.", displays(c.group), pronoun(c.group))
-			case problemReserved:
-				text = fmt.Sprintf("macOS usually keeps %s for itself, so Bench may not see %s.", displays(c.group), pronoun(c.group))
-			case problemAppKey:
-				text = appKeyText(c.group)
 			}
 			var fields []string
 			if try := tryPhrase(c.view); try != "" {
@@ -486,8 +480,7 @@ func views(checks []fieldCheck) []workspace.ShortcutView {
 
 // fieldErrorNotice explains a problem with a field of the [shortcuts] table.
 func fieldErrorNotice(err error) string {
-	var fe *shortcuts.FieldError
-	if errors.As(err, &fe) {
+	if fe, ok := errors.AsType[*shortcuts.FieldError](err); ok {
 		return sentence(fmt.Sprintf("Couldn't use %s in config.toml: %v", fe.Field, fe.Err))
 	}
 	return sentence(err.Error())
@@ -496,8 +489,7 @@ func fieldErrorNotice(err error) string {
 // errField returns the name of the field that a problem with the table is
 // about, such as "jump", or "" if it isn't about one.
 func errField(err error) string {
-	var fe *shortcuts.FieldError
-	if errors.As(err, &fe) {
+	if fe, ok := errors.AsType[*shortcuts.FieldError](err); ok {
 		return fieldName(fe.Field)
 	}
 	return ""

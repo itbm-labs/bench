@@ -6,10 +6,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/itbm/bench/internal/config"
 	"github.com/itbm/bench/internal/layout"
 	"github.com/itbm/bench/internal/platform"
+	"github.com/itbm/bench/internal/shortcuts"
 )
 
 // The tests of the windows that Bench opens on other displays, for the
@@ -392,5 +394,150 @@ func TestScreenTabsSaved(t *testing.T) {
 	}
 	if !strings.Contains(string(data), `"screenTabs"`) || !strings.Contains(string(data), `"DELL U2723QE": "Research"`) {
 		t.Errorf("state.json has no tab for the monitor:\n%s", data)
+	}
+}
+
+// TestDisplaysTabSplitsForItsOwnWindow checks that splitting a pane goes by
+// the size of the window that shows the tab: on a wide monitor, a pane of
+// the top-level row gets a neighbour in that row, though the main window is
+// small enough for the stack view.
+func TestDisplaysTabSplitsForItsOwnWindow(t *testing.T) {
+	c := strings.Replace(displaysConfig(t), "sizes = [60, 40]\nsmall_screens = \"tabs\"\n", "sizes = [60, 40]\n", 1)
+	h := displaysHarness(t, setup{config: c})
+	research := h.tabIndex("Research")
+	mustOK(t, h.e.SwitchTab(research))
+	h.settle()
+	tab := h.e.model.Tab(research)
+	if tab.SmallScreens == layout.Tabs || h.view().SizeClass != "compact" {
+		t.Fatalf("small screens %q, main window %s; want the stack view in a compact window", tab.SmallScreens, h.view().SizeClass)
+	}
+	_, err := h.e.SplitPane(layout.Leaves(tab.Root)[0].ID, string(layout.Right))
+	mustOK(t, err)
+	if n := len(tab.Root.Children); n != 3 {
+		t.Errorf("the tab's row has %d panes, want 3 side by side", n)
+	}
+}
+
+// TestCloseWaitsForDisplaysWindowToBeLowered checks that a window that Bench
+// is to close while a display's window is raised is asked once that window is
+// lowered, or has closed as its display went.
+func TestCloseWaitsForDisplaysWindowToBeLowered(t *testing.T) {
+	lowered := map[string]func(h *harness) error{
+		"lowered":   func(h *harness) error { return h.e.SetWindowOverlay(dellKey, false) },
+		"reloaded":  func(h *harness) error { _, err := h.e.ReadyWindow(dellKey); return err },
+		"unplugged": func(h *harness) error { return h.p.UnplugScreen(dell.ID) },
+	}
+	for name, lower := range lowered {
+		t.Run(name, func(t *testing.T) {
+			h := displaysHarness(t, setup{})
+			brave := h.windowID(braveID, "Wails v3 docs")
+			mustOK(t, h.e.SetWindowOverlay(dellKey, true))
+			_, err := h.e.CloseItem(h.itemOf(brave), false, false)
+			mustOK(t, err)
+			h.drain()
+			if len(h.pressed()) != 0 {
+				t.Fatalf("pressed %v while the monitor's window was raised", h.pressed())
+			}
+			// The main window has nothing open, so lowering it changes nothing.
+			mustOK(t, h.e.SetOverlay(false))
+			h.drain()
+			if len(h.pressed()) != 0 {
+				t.Fatalf("pressed %v as the main window was lowered", h.pressed())
+			}
+			mustOK(t, lower(h))
+			h.settle()
+			if got := h.pressed(); !slices.Equal(got, []platform.WindowID{brave}) {
+				t.Errorf("pressed %v, want Brave's window", got)
+			}
+			if h.e.overlay {
+				t.Error("Bench still counts as raised")
+			}
+		})
+	}
+}
+
+// TestJumpPaletteInADisplaysWindowGivesTheKeyboardBack checks that closing
+// the jump palette, opened in a display's window, gives the keyboard back to
+// the App window that had it, as closing it in the main window does.
+func TestJumpPaletteInADisplaysWindowGivesTheKeyboardBack(t *testing.T) {
+	h := displaysHarness(t, setup{})
+	mustOK(t, h.e.SwitchTab(h.tabIndex("Research")))
+	h.settle()
+	brave := h.windowID(braveID, "Wails v3 docs")
+	if h.p.ActiveApp() != braveID {
+		t.Fatalf("Brave should have the keyboard, not %q", h.p.ActiveApp())
+	}
+	h.e.Shortcut(shortcuts.ActionJump, "")
+	mustOK(t, h.p.ActivateApp(benchID))
+	h.drain()
+	mustOK(t, h.e.SetWindowOverlay(dellKey, true))
+	h.p.ResetCalls()
+	mustOK(t, h.e.SetWindowOverlay(dellKey, false))
+	h.advance(time.Second)
+	if got := h.focusCalls(); !slices.Equal(got, []platform.WindowID{brave}) || h.p.ActiveApp() != braveID {
+		t.Errorf("focus calls %v, active %q; want Brave's window to get the keyboard back", got, h.p.ActiveApp())
+	}
+}
+
+// TestLoweringOneWindowKeepsAnothersSettings checks that Settings, open in
+// the main window, keeps its preview as a display's window is lowered, as a
+// window that has just opened is, and that it ends once Settings closes.
+func TestLoweringOneWindowKeepsAnothersSettings(t *testing.T) {
+	h := displaysHarness(t, setup{})
+	mustOK(t, h.e.SetOverlay(true))
+	mustOK(t, h.e.PreviewSettings(SettingsPreview{Density: "compact", Gap: -1}))
+	mustOK(t, h.e.SetWindowOverlay(dellKey, false))
+	if h.e.preview == nil {
+		t.Error("lowering the monitor's window ended the main window's preview")
+	}
+	mustOK(t, h.e.SetOverlay(false))
+	if h.e.preview != nil {
+		t.Error("the preview goes on after Settings closed")
+	}
+}
+
+// TestComingForwardKeepsTheMainWindowsApps checks that Bench doesn't hide
+// an app that's docked in the main window, for another window of the app's
+// that covers it, while the user is in a display's window.
+func TestComingForwardKeepsTheMainWindowsApps(t *testing.T) {
+	c := strings.Replace(displaysConfig(t), "new_windows = \"app-pane\"", "new_windows = \"float\"", 1)
+	h := displaysHarness(t, setup{config: c})
+	mustOK(t, h.e.SwitchTab(h.tabIndex("Code")))
+	h.settle()
+	mustOK(t, h.e.SwitchTab(h.tabIndex("Research")))
+	h.settle()
+	extra, err := h.p.OpenWindow(zedID, "scratch", platform.WithFrame(layout.Rect{X: 100, Y: 100, W: 400, H: 300}))
+	mustOK(t, err)
+	h.settle()
+	if _, free := h.e.unmanaged[extra.ID]; !free {
+		t.Fatal("Zed's new window should be in no tab")
+	}
+	h.comeForward()
+	if h.p.IsHidden(zedID) {
+		t.Error("Bench hid Zed, whose window is docked in the main window")
+	}
+}
+
+// TestWindowsComeBackFromAnotherDesktopOnADisplay checks that a window of a
+// tab that shows in a display's window docks again as the user comes back to
+// its desktop, while they're in the main window.
+func TestWindowsComeBackFromAnotherDesktopOnADisplay(t *testing.T) {
+	h := displaysHarness(t, setup{})
+	mustOK(t, h.e.SwitchTab(h.tabIndex("Code")))
+	h.settle()
+	brave := h.windowID(braveID, "Wails v3 docs")
+	id := h.itemOf(brave)
+	// macOS changes the desktop without an event for the window.
+	h.p.SetWindowErr(brave, "Window", platform.ErrOtherDesktop)
+	h.e.Rearrange()
+	h.settle()
+	if it := h.item(id); it.Status != StatusUnavailable {
+		t.Fatalf("Brave's window is %s, want it on another desktop", it.Status)
+	}
+	h.p.SetWindowErr(brave, "Window", nil)
+	h.p.EmitEvent(platform.Event{Kind: platform.DesktopChanged})
+	h.settle()
+	if it := h.item(id); it.Status != StatusReady {
+		t.Errorf("Brave's window is %s after it came back, want ready", it.Status)
 	}
 }

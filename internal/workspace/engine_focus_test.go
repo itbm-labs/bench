@@ -164,7 +164,7 @@ func TestAppThatKeepsMovingItsWindowWins(t *testing.T) {
 	h.drain()
 	h.clk.Advance(3 * time.Second)
 	where := layout.Rect{X: 250, Y: 170, W: 878, H: 758}
-	for i := 0; i < redockLimit; i++ {
+	for i := range redockLimit {
 		mustOK(t, h.p.AppMoveWindow(zed, where))
 		h.drain()
 		h.advance(redockDelay)

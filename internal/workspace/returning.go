@@ -135,7 +135,7 @@ func (e *Engine) notePreferredLocked() {
 		return
 	}
 	s := e.screen
-	now := &config.ScreenState{ID: s.ID, Name: s.Name, Frame: s.Frame}
+	now := screenStateOf(s)
 	if e.lastScreen != nil && e.lastScreen.ID == s.ID {
 		*now = *e.lastScreen
 	}

@@ -96,30 +96,14 @@ func itemFromConfig(ci config.Item, appName namer) *Item {
 // panes and splits.
 func modelFromConfig(cfg *config.Config, appName namer) (*Model, error) {
 	m := newModel()
-	paneItems := make([][][]string, len(cfg.Tabs))
+	items := make([][][]string, len(cfg.Tabs))
 	for ti, ct := range cfg.Tabs {
-		paneItems[ti] = make([][]string, len(ct.Panes))
-		for pj, cp := range ct.Panes {
-			for _, ci := range cp.Items {
-				it := itemFromConfig(ci, appName)
-				it.ID = m.NewID(itemPrefix)
-				m.Items[it.ID] = it
-				paneItems[ti][pj] = append(paneItems[ti][pj], it.ID)
-			}
-		}
+		items[ti] = m.addConfigItems(ct, appName)
 	}
 	for ti, ct := range cfg.Tabs {
-		panes := make([]*layout.Node, len(ct.Panes))
-		for pj := range ct.Panes {
-			panes[pj] = layout.NewPane(m.NewID(panePrefix), paneItems[ti][pj]...)
+		if _, err := m.addTabOf(ct, items[ti]); err != nil {
+			return nil, err
 		}
-		root, err := layout.Build(ct.Layout, panes, ct.Sizes, m.nodeID)
-		if err != nil {
-			return nil, fmt.Errorf("building tab %q: %w", ct.Name, err)
-		}
-		t := &Tab{Name: ct.Name, Preset: ct.Layout, SmallScreens: smallScreensOf(ct.SmallScreens), Colour: ct.Colour, Screen: ct.Screen, Root: root}
-		t.fixFocus()
-		m.Tabs = append(m.Tabs, t)
 	}
 	return m, nil
 }
@@ -127,32 +111,55 @@ func modelFromConfig(cfg *config.Config, appName namer) (*Model, error) {
 // addConfigTab appends a tab built from a config tab, as modelFromConfig
 // builds each: its tree from its preset and sizes, with a pane for each
 // [[tab.pane]] holding items for its entries (App entries as placeholders),
-// and empty panes for the ones it leaves out.
+// and empty panes for the ones it leaves out. If it can't, it adds nothing.
 func (m *Model) addConfigTab(ct config.Tab, appName namer) (*Tab, error) {
-	panes := make([]*layout.Node, len(ct.Panes))
-	var ids []string
+	items := m.addConfigItems(ct, appName)
+	t, err := m.addTabOf(ct, items)
+	if err != nil {
+		for _, id := range slices.Concat(items...) {
+			delete(m.Items, id)
+		}
+		return nil, err
+	}
+	return t, nil
+}
+
+// addConfigItems adds the items of a config tab's entries, and returns
+// their IDs for each [[tab.pane]].
+func (m *Model) addConfigItems(ct config.Tab, appName namer) [][]string {
+	panes := make([][]string, len(ct.Panes))
 	for pj, cp := range ct.Panes {
-		var items []string
 		for _, ci := range cp.Items {
 			it := itemFromConfig(ci, appName)
 			it.ID = m.NewID(itemPrefix)
 			m.Items[it.ID] = it
-			items = append(items, it.ID)
+			panes[pj] = append(panes[pj], it.ID)
 		}
-		ids = append(ids, items...)
-		panes[pj] = layout.NewPane(m.NewID(panePrefix), items...)
+	}
+	return panes
+}
+
+// addTabOf appends a tab built from a config tab whose items are in the
+// model already, listed for each of its [[tab.pane]].
+func (m *Model) addTabOf(ct config.Tab, items [][]string) (*Tab, error) {
+	panes := make([]*layout.Node, len(items))
+	for pj, ids := range items {
+		panes[pj] = layout.NewPane(m.NewID(panePrefix), ids...)
 	}
 	root, err := layout.Build(ct.Layout, panes, ct.Sizes, m.nodeID)
 	if err != nil {
-		for _, id := range ids {
-			delete(m.Items, id)
-		}
 		return nil, fmt.Errorf("building tab %q: %w", ct.Name, err)
 	}
-	t := &Tab{Name: ct.Name, Preset: ct.Layout, SmallScreens: smallScreensOf(ct.SmallScreens), Colour: ct.Colour, Screen: ct.Screen, Root: root}
+	t := tabOfConfig(ct)
+	t.Root = root
 	t.fixFocus()
 	m.Tabs = append(m.Tabs, t)
 	return t, nil
+}
+
+// tabOfConfig returns a tab with a config tab's settings, and no tree.
+func tabOfConfig(ct config.Tab) *Tab {
+	return &Tab{Name: ct.Name, Preset: ct.Layout, SmallScreens: smallScreensOf(ct.SmallScreens), Colour: ct.Colour, Screen: ct.Screen}
 }
 
 // modelFromState builds the model from state.json, which LoadState has
@@ -215,8 +222,8 @@ func modelFromTabs(st *config.State, cfg *config.Config, from []int, appName nam
 		if err != nil {
 			// The config has been validated, so this would be a bug: an
 			// empty tab keeps the tabs in step with the config.
-			t = &Tab{Name: ct.Name, Preset: ct.Layout, SmallScreens: smallScreensOf(ct.SmallScreens), Colour: ct.Colour, Screen: ct.Screen,
-				Root: layout.NewPane(m.NewID(panePrefix))}
+			t = tabOfConfig(ct)
+			t.Root = layout.NewPane(m.NewID(panePrefix))
 			t.fixFocus()
 		}
 		tabs[ci] = t
@@ -478,9 +485,9 @@ func pairEntries(saved, keys []string) (from, gone []string) {
 	for i := range common {
 		common[i] = make([]int, len(keys)+1)
 	}
-	for i := len(saved) - 1; i >= 0; i-- {
+	for i, s := range slices.Backward(saved) {
 		for j := len(keys) - 1; j >= 0; j-- {
-			if saved[i] == keys[j] {
+			if s == keys[j] {
 				common[i][j] = common[i+1][j+1] + 1
 			} else {
 				common[i][j] = max(common[i+1][j], common[i][j+1])
@@ -706,7 +713,7 @@ func keepRunningField(it *Item) *bool {
 	if it.Kind != KindWeb || it.VSCode != "" || !it.KeepChosen {
 		return nil
 	}
-	return config.KeepRunningOf(it.KeepRunning)
+	return new(it.KeepRunning)
 }
 
 // configPanes returns a tab's items as [[tab.pane]] entries for a preset

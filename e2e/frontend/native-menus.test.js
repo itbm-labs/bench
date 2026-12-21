@@ -237,7 +237,7 @@ test('a tab\'s menu is native in the app, below the tab from the keyboard, with 
   // Properties… opens the dialog, which gives the focus back to the tab.
   await page.focus('.tab[data-index="2"]');
   await page.keyboard.press('Shift+F10');
-  let menu = await waitForMenu(fake, 1);
+  const menu = await waitForMenu(fake, 1);
   const tab = await page.locator('.tab[data-index="2"]').boundingBox();
   assert.deepEqual([menu.x, menu.y], [Math.round(tab.x), Math.round(tab.y + tab.height + 4)]);
   assert.deepEqual(lines(menu.entries), [

@@ -76,16 +76,16 @@ type shell interface {
 // windowCommands are the bench:command names that need Bench's window in
 // front: each opens the palette, the overview of every tab (show-all-tabs
 // and toggle-all-tabs, and hold-tabs for the hold after last_tab's
-// shortcut), Tab properties, the field that renames a
-// tab, the add dialog, Settings, the keyboard shortcuts, the permissions
-// guide, the recent messages, the question before quitting, the question
-// before closing a tab or a window, or a web page's find bar.
-// copy-page-link isn't one: it only puts a page's link on the clipboard.
-// focus-terminal isn't one: the engine has already brought Bench forward,
-// with Platform.FocusUI, by the time it's sent, and doing it again here could
-// take the keyboard from a pane focused since. Nor are switching and
-// switch-refused, which only change the title bar, wherever Bench is:
-// show_on_tab_shortcut decides whether a tab's shortcut brings it forward.
+// shortcut), Tab properties, the field that renames a tab, the add dialog,
+// Settings, the keyboard shortcuts, the permissions guide, the recent
+// messages, the question before quitting, the question before closing a tab
+// or a window, or a web page's find bar. copy-page-link isn't one: it only
+// puts a page's link on the clipboard. focus-terminal isn't one: the engine
+// has already brought Bench forward, with Platform.FocusUI, by the time
+// it's sent, and doing it again here could take the keyboard from a pane
+// focused since. Nor are switching and switch-refused, which only change
+// the title bar, wherever Bench is: show_on_tab_shortcut decides whether a
+// tab's shortcut brings it forward.
 var windowCommands = map[string]bool{
 	"open-palette":         true,
 	"toggle-palette":       true,

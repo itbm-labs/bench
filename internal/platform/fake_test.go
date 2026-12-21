@@ -2062,9 +2062,7 @@ func TestConcurrentUse(t *testing.T) {
 
 	var wg sync.WaitGroup
 	for i := range 8 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for j := range 50 {
 				r := layout.Rect{X: float64(i), Y: float64(j), W: 400, H: 300}
 				f.SetFrame(w, r)
@@ -2078,25 +2076,21 @@ func TestConcurrentUse(t *testing.T) {
 				f.Hide(zed)
 				f.Unhide(zed)
 			}
-		}()
+		})
 	}
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		for range 50 {
 			clk.Advance(100 * time.Millisecond)
 		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	})
+	wg.Go(func() {
 		for range 400 {
 			select {
 			case <-f.Events():
 			default:
 			}
 		}
-	}()
+	})
 	wg.Wait()
 	clk.Advance(time.Second)
 	if !f.IsRunning("md.obsidian") {

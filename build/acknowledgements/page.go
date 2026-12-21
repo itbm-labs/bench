@@ -256,7 +256,7 @@ func leadingComments(s string) string {
 			break
 		}
 		var lines []string
-		for _, l := range strings.Split(rest[:end+2], "\n") {
+		for l := range strings.SplitSeq(rest[:end+2], "\n") {
 			if decoration.MatchString(l) {
 				lines = append(lines, "")
 				continue

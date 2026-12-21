@@ -48,7 +48,7 @@ func TestHandlerServesAndLogs(t *testing.T) {
 	}
 
 	var got []entry
-	for _, line := range strings.Split(strings.TrimSpace(buf.String()), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSpace(buf.String()), "\n") {
 		var e entry
 		if err := json.Unmarshal([]byte(line), &e); err != nil {
 			t.Fatalf("a log line isn't JSON: %q: %v", line, err)

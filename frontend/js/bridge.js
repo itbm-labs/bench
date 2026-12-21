@@ -2,8 +2,8 @@
 //
 // In the app (and the browser preview), calls go through the Wails runtime,
 // which the asset server provides at /wails/runtime.js. A test can set
-// window.__BENCH_MOCK__ before the page loads, with
-// { call(method, args) => Promise, on(event, handler) }, to stand in for Go.
+// window.__BENCH_MOCK__ before the page loads, with { call(method, args) =>
+// Promise, on(event, handler) }, to stand in for Go.
 
 const SERVICE = 'github.com/itbm/bench/internal/ui.Service.';
 

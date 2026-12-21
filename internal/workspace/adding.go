@@ -612,15 +612,7 @@ func (e *Engine) addAppLocked(t *Tab, p *layout.Node, bundleID string) (*Item, e
 			first = it
 		}
 	}
-	var free []platform.Window
-	for _, w := range e.unmanaged {
-		if sameApp(w.BundleID, bundleID) {
-			free = append(free, w)
-		}
-	}
-	free = append(free, e.newWindowsOfLocked(app)...)
-	sortByCreated(free)
-	free = slices.CompactFunc(free, func(a, b platform.Window) bool { return a.ID == b.ID })
+	free := e.freeWindowsOfLocked(app)
 	if len(free) == 0 && first == nil {
 		if err := e.p.NewWindow(app); err != nil {
 			return nil, fmt.Errorf("Bench couldn't open a new %s window.", e.appName(bundleID))

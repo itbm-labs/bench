@@ -42,10 +42,11 @@ func (e *Engine) arrangeWhenOpeningEndsLocked(itemID string, until time.Time) {
 	e.after(max(until.Sub(e.clk.Now()), 0), func() { e.openingEndedLocked(itemID) })
 }
 
-// openingEndedLocked arranges the current tab again if an item that Bench
-// was opening its app for in it is hidden now, or else sends the view again.
+// openingEndedLocked arranges the shown tabs again if an item that Bench
+// was opening its app for in one is hidden now, or else sends the view again.
 func (e *Engine) openingEndedLocked(itemID string) {
-	if it := e.model.Items[itemID]; e.hiddenLocked(it) && e.model.PaneIn(e.model.Current, itemID) != nil {
+	ti, _ := e.model.Where(itemID)
+	if it := e.model.Items[itemID]; e.hiddenLocked(it) && e.isShownLocked(ti) {
 		e.arrangeLocked(arrangeOpts{})
 		return
 	}

@@ -76,11 +76,11 @@ func ShortPath(path string) string {
 // absCString returns the NUL-terminated string at the start of b, if it's an
 // absolute path. It reads paths that the kernel fills in.
 func absCString(b []byte) (string, bool) {
-	i := bytes.IndexByte(b, 0)
-	if i < 0 {
+	name, _, ok := bytes.Cut(b, []byte{0})
+	if !ok {
 		return "", false
 	}
-	path := string(b[:i])
+	path := string(name)
 	return path, strings.HasPrefix(path, "/")
 }
 

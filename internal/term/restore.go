@@ -147,7 +147,7 @@ func (r *restorer) csi(p []byte) []byte {
 		return rest
 	}
 	if len(params) > 0 && params[0] == '?' && (final == 'h' || final == 'l') {
-		for _, n := range strings.Split(string(params[1:]), ";") {
+		for n := range strings.SplitSeq(string(params[1:]), ";") {
 			switch n {
 			case "47", "1047", "1049":
 				r.alt = final == 'h'
@@ -167,7 +167,7 @@ func (r *restorer) csi(p []byte) []byte {
 // be, or cancelled by CAN or SUB. Another escape sequence also ends it, as
 // in xterm, and is read again.
 func skipString(p []byte, bell bool) []byte {
-	for i := 0; i < len(p); i++ {
+	for i := range p {
 		switch c := p[i]; {
 		case c == esc:
 			if i+1 < len(p) && p[i+1] == '\\' {

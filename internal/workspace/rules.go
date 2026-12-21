@@ -78,15 +78,6 @@ func (m *Model) Claim(cfg *config.Config, bundleID, title string) (int, *layout.
 	return m.claimByConfig(cfg, bundleID, title, false)
 }
 
-// FilterClaim is Claim limited to title filters: it reports a pane only if
-// an entry with a title filter claims the window.
-func (m *Model) FilterClaim(cfg *config.Config, bundleID, title string) (int, *layout.Node, bool) {
-	if ti, p, ok := m.claimByItems(bundleID, title, true); ok {
-		return ti, p, true
-	}
-	return m.claimByConfig(cfg, bundleID, title, true)
-}
-
 // claimByItems finds the first App item of an app in a tab whose title
 // filter the title contains (filtered), or that has no title filter.
 func (m *Model) claimByItems(bundleID, title string, filtered bool) (int, *layout.Node, bool) {
@@ -250,26 +241,16 @@ func sortByCreated(ws []platform.Window) {
 	slices.SortStableFunc(ws, func(a, b platform.Window) int { return cmp.Compare(a.Created, b.Created) })
 }
 
-// MatchRemembered binds windows to App items that have none, among the
-// app's items that had a window before (an app that quit and opened again,
-// or Bench restarting after the app did): first by bundle ID and exact
-// title, then by creation order. Title filters are respected throughout.
-// Windows should be in creation order. It returns the windows it bound and
-// those it didn't.
-func (m *Model) MatchRemembered(ws []platform.Window) (bound []*Item, rest []platform.Window) {
-	bound, rest = m.MatchByTitle(ws)
-	more, rest := m.MatchByCreation(rest)
-	return append(bound, more...), rest
-}
-
-// MatchByTitle is the first half of MatchRemembered: it binds windows to
-// remembered items of their apps by exact title.
+// MatchByTitle binds windows to remembered items of their apps, those that
+// had a window before (an app that quit and opened again, or Bench
+// restarting after the app did), by exact title. Title filters are
+// respected. It returns the windows it bound and those it didn't.
 func (m *Model) MatchByTitle(ws []platform.Window) (bound []*Item, rest []platform.Window) {
 	return m.matchBy(ws, m.byTitle)
 }
 
-// MatchByCreation is the second half of MatchRemembered: it binds windows
-// to remembered items of their apps by creation order.
+// MatchByCreation binds the windows that MatchByTitle left, in creation
+// order, to remembered items of their apps by creation order.
 func (m *Model) MatchByCreation(ws []platform.Window) (bound []*Item, rest []platform.Window) {
 	return m.matchBy(ws, m.byCreation)
 }
