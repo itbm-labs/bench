@@ -63,12 +63,12 @@ func github(t *testing.T, status int, body string) (*httptest.Server, *http.Requ
 }
 
 func TestLatest(t *testing.T) {
-	srv, req := github(t, http.StatusOK, `{"tag_name": "v0.3.0", "html_url": "https://github.com/itbm/bench/releases/tag/v0.3.0", "draft": false, "prerelease": false, "body": "Notes"}`)
+	srv, req := github(t, http.StatusOK, `{"tag_name": "v0.3.0", "html_url": "https://github.com/itbm-labs/bench/releases/tag/v0.3.0", "draft": false, "prerelease": false, "body": "Notes"}`)
 	r, err := Latest(context.Background(), srv.Client(), srv.URL, "0.2.0 (4f2c1a9e0b7d)")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Version != "0.3.0" || r.URL != "https://github.com/itbm/bench/releases/tag/v0.3.0" {
+	if r.Version != "0.3.0" || r.URL != "https://github.com/itbm-labs/bench/releases/tag/v0.3.0" {
 		t.Errorf("Latest = %+v, want 0.3.0 and its page", r)
 	}
 	if got := req.Header.Get("User-Agent"); got != "Bench/0.2.0" {
@@ -126,7 +126,7 @@ func TestLatestStopsWithItsContext(t *testing.T) {
 }
 
 func TestReleasesURL(t *testing.T) {
-	if !strings.HasPrefix(ReleasesURL, releasePages) || !strings.HasPrefix(LatestAPI, "https://api.github.com/repos/itbm/bench/") {
+	if !strings.HasPrefix(ReleasesURL, releasePages) || !strings.HasPrefix(LatestAPI, "https://api.github.com/repos/itbm-labs/bench/") {
 		t.Errorf("ReleasesURL %q and LatestAPI %q should name Bench's repository", ReleasesURL, LatestAPI)
 	}
 }
