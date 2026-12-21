@@ -19,15 +19,15 @@ import (
 
 // ReleasesURL is the page of Bench's latest release on GitHub, with its
 // downloads and release notes, which Bench ▸ Check for Updates… opens.
-const ReleasesURL = "https://github.com/itbm/bench/releases/latest"
+const ReleasesURL = "https://github.com/itbm-labs/bench/releases/latest"
 
 // releasePages is the start of every release's page, which a release's
 // address must have: Bench opens it in the browser.
-const releasePages = "https://github.com/itbm/bench/releases/"
+const releasePages = "https://github.com/itbm-labs/bench/releases/"
 
 // LatestAPI is GitHub's address for Bench's latest release: the newest
 // that isn't a draft or a pre-release.
-const LatestAPI = "https://api.github.com/repos/itbm/bench/releases/latest"
+const LatestAPI = "https://api.github.com/repos/itbm-labs/bench/releases/latest"
 
 // maxBody is the most of GitHub's answer that Latest reads.
 const maxBody = 1 << 20

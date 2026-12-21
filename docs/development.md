@@ -868,7 +868,7 @@ How it works:
   and `bin/bench`, run as before. Decision 48 in
   [the architecture](architecture.md) has the details.
 - Sparkle reads `appcast.xml` from
-  `https://github.com/itbm/bench/releases/latest/download/appcast.xml`
+  `https://github.com/itbm-labs/bench/releases/latest/download/appcast.xml`
   (`SUFeedURL`). The release workflow writes it with `build/appcast`: one
   item, the release's `Bench.dmg`, with its length, its EdDSA signature,
   and release notes generated from the merged pull requests. The notes
@@ -2177,7 +2177,7 @@ through these before each release, and after changes to `internal/mac`,
       note never shows.
 - [ ] In a `Bench.app` without Sparkle (`make app`, with no
       `SPARKLE_PUBLIC_KEY`), **Bench ▸ Check for Updates…** opens
-      `https://github.com/itbm/bench/releases/latest` in the default
+      `https://github.com/itbm-labs/bench/releases/latest` in the default
       browser, with **Check for new versions automatically** off, and Bench
       makes no request of its own (Little Snitch or `nettop -p bench`
       shows none). Turn the setting on in a build older than the latest
