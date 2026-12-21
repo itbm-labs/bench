@@ -2,6 +2,13 @@
 // version of Bench: an RSS feed with one item, the release, which names the
 // update file (Bench.dmg), its length, and its EdDSA signature.
 //
+// The item's release notes have a section for the release, and, with
+// -history, a section for each earlier release, newest first, so that a
+// person who skipped versions sees all the changes since their version.
+// Each section starts with a "## Bench <version>" heading. Bench's Sparkle
+// delegate (internal/mac/updater_darwin.m) shows only the sections of
+// versions newer than the one that is installed.
+//
 // The release workflow runs it after it signs Bench.dmg with Sparkle's
 // sign_update, and signs the appcast with sign_update after it:
 //
@@ -9,7 +16,10 @@
 //		-url https://github.com/itbm/bench/releases/download/v0.3.0/Bench.dmg \
 //		-link https://github.com/itbm/bench/releases/tag/v0.3.0 \
 //		-archive dist/Bench.dmg -signature <signature> -public-key <key> \
-//		-notes notes.md -o dist/appcast.xml
+//		-notes notes.md -history releases.json -o dist/appcast.xml
+//
+// releases.json is the list of releases, as GitHub's API gives it
+// (GET /repos/{owner}/{repo}/releases).
 //
 // It checks the signature against the file and the public key, so that a
 // release with a wrong signature fails here, not on people's Macs.
@@ -24,8 +34,10 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/ed25519"
 	"encoding/base64"
+	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"flag"
@@ -34,8 +46,11 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/itbm/bench/internal/update"
 )
 
 // item is what the appcast says about a release.
@@ -79,6 +94,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		archive   = fs.String("archive", "", "the update file, to check its signature and length")
 		publicKey = fs.String("public-key", "", "the EdDSA public key, in base64, as Info.plist's SUPublicEDKey has it")
 		notes     = fs.String("notes", "", "a file of release notes, in Markdown")
+		history   = fs.String("history", "", "a file of earlier releases, in JSON, as GitHub's API lists them, to add their notes")
 		date      = fs.String("date", "", "when the release came out, in RFC 3339 (default now)")
 		out       = fs.String("o", "", "the appcast to write (default standard output)")
 		printKey  = fs.Bool("print-public-key", false, "read a private key from standard input, and print its public key")
@@ -143,6 +159,17 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		}
 		it.Notes = string(text)
 	}
+	var earlier []earlierRelease
+	if *history != "" {
+		text, err := os.ReadFile(*history)
+		if err != nil {
+			return err
+		}
+		if earlier, err = earlierReleases(text, it.Version); err != nil {
+			return fmt.Errorf("-history: %w", err)
+		}
+	}
+	it.Notes = combine(it.Version, it.Notes, earlier)
 	it.Date = time.Now().UTC()
 	if *date != "" {
 		if it.Date, err = time.Parse(time.RFC3339, *date); err != nil {
@@ -155,6 +182,131 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		return err
 	}
 	return os.WriteFile(*out, feed, 0o644)
+}
+
+// earlierRelease is an earlier release, from -history.
+type earlierRelease struct {
+	// Version is the release's version, such as 0.2.0.
+	Version string
+	// Notes are its notes, in Markdown.
+	Notes string
+}
+
+// maxEarlier is how many earlier releases the notes have, so that the
+// appcast stays small. Someone with an older version can still read them
+// all on the releases page, which Sparkle's window links to.
+const maxEarlier = 20
+
+// earlierReleases returns the releases in a list from GitHub's API that are
+// older than version, newest first: not drafts or pre-releases, which
+// Sparkle never offers, and at most maxEarlier of them.
+func earlierReleases(data []byte, version string) ([]earlierRelease, error) {
+	var list []struct {
+		Tag        string `json:"tag_name"`
+		Body       string `json:"body"`
+		Draft      bool   `json:"draft"`
+		Prerelease bool   `json:"prerelease"`
+	}
+	if err := json.Unmarshal(data, &list); err != nil {
+		return nil, fmt.Errorf("isn't a list of releases from GitHub: %w", err)
+	}
+	var out []earlierRelease
+	for _, r := range list {
+		v := strings.TrimPrefix(r.Tag, "v")
+		if r.Draft || r.Prerelease || !versionPattern.MatchString(v) {
+			continue
+		}
+		if c, err := update.Compare(v, version); err != nil || c >= 0 {
+			continue
+		}
+		if slices.ContainsFunc(out, func(o earlierRelease) bool { return o.Version == v }) {
+			continue
+		}
+		out = append(out, earlierRelease{Version: v, Notes: r.Body})
+	}
+	slices.SortFunc(out, func(a, b earlierRelease) int {
+		c, _ := update.Compare(b.Version, a.Version)
+		return cmp.Or(c, strings.Compare(b.Version, a.Version))
+	})
+	if len(out) > maxEarlier {
+		out = out[:maxEarlier]
+	}
+	return out, nil
+}
+
+// combine returns the release notes of a version and the earlier releases,
+// one section for each, newest first, each with a "## Bench <version>"
+// heading. It returns nothing if no release has notes.
+func combine(version, notes string, earlier []earlierRelease) string {
+	sections := []earlierRelease{{Version: version, Notes: notes}}
+	sections = append(sections, earlier...)
+	var b strings.Builder
+	some := false
+	for _, s := range sections {
+		text := clean(s.Notes, s.Version)
+		if text == "" && s.Version != version {
+			continue
+		}
+		some = some || text != ""
+		if b.Len() > 0 {
+			b.WriteString("\n")
+		}
+		b.WriteString("## Bench " + s.Version + "\n")
+		if text != "" {
+			b.WriteString("\n" + text + "\n")
+		}
+	}
+	if !some {
+		return ""
+	}
+	return b.String()
+}
+
+// headingPattern matches a Markdown heading of the kind that starts with #.
+var headingPattern = regexp.MustCompile(`^(#{1,6})([ \t]|$)`)
+
+// clean returns a release's notes for its section: without the install
+// steps that the release workflow puts between <!-- install --> and
+// <!-- /install --> on the release's page, without a heading that only
+// names the version, as the section has that heading, with the other
+// headings a level lower than the section's, and without empty lines at the
+// start and the end.
+func clean(notes, version string) string {
+	var lines []string
+	skip, fence := false, false
+	for _, line := range strings.Split(notes, "\n") {
+		line = strings.TrimSuffix(line, "\r")
+		switch strings.TrimSpace(line) {
+		case "<!-- install -->":
+			skip = true
+			continue
+		case "<!-- /install -->":
+			skip = false
+			continue
+		}
+		if skip {
+			continue
+		}
+		if t := strings.TrimSpace(line); strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+			fence = !fence
+		}
+		if !fence {
+			if m := headingPattern.FindStringSubmatch(line); m != nil {
+				title := strings.TrimSpace(strings.Trim(strings.TrimSpace(line[len(m[1]):]), "#"))
+				if title == "Bench "+version || title == "v"+version || title == version {
+					continue
+				}
+				if len(m[1]) < 6 {
+					line = "#" + line
+				}
+				if len(m[1]) < 2 {
+					line = "#" + line
+				}
+			}
+		}
+		lines = append(lines, line)
+	}
+	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
 
 // secure reports whether an address is an https:// one, or an http:// one

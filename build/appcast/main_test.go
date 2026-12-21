@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/xml"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -138,7 +139,7 @@ func TestAppcast(t *testing.T) {
 		{"sparkle:minimumSystemVersion", it.MinSystem, "14.0.0"},
 		{"sparkle:fullReleaseNotesLink", it.History, "https://github.com/itbm/bench/releases"},
 		{"description's format", it.Description.Format, "markdown"},
-		{"description", it.Description.Text, notes},
+		{"description", it.Description.Text, "## Bench 0.3.0\n\n### What's new\n\n- Sparkle installs updates.\n- A CDATA end, ]]>, in the notes.\n"},
 		{"enclosure's url", it.Enclosure.URL, "https://github.com/itbm/bench/releases/download/v0.3.0/Bench.dmg"},
 		{"enclosure's type", it.Enclosure.Type, "application/octet-stream"},
 		{"enclosure's signature", it.Enclosure.Signature, b64(t, rfcSignature)},
@@ -149,6 +150,84 @@ func TestAppcast(t *testing.T) {
 	}
 	if it.Enclosure.Length != 1 {
 		t.Errorf("enclosure's length = %d, want 1", it.Enclosure.Length)
+	}
+}
+
+// TestAppcastHistory checks that the notes have a section for each earlier
+// release, newest first, so that someone who skipped versions sees all the
+// changes since their version.
+func TestAppcastHistory(t *testing.T) {
+	notes := "## What's Changed\n* Show every version's changes by @itbm\n\n**Full Changelog**: https://github.com/itbm/bench/compare/v0.2.1...v0.3.0\n"
+	dir, args := release(t, notes)
+	history := `[
+		{"tag_name": "v0.3.0", "body": "The release itself, which GitHub may list already."},
+		{"tag_name": "v0.2.0", "body": "<!-- install -->\r\n## Install\r\n\r\n1. Download Bench.dmg.\r\n<!-- /install -->\r\n\r\n## What's Changed\r\n* Tabs by @itbm\r\n"},
+		{"tag_name": "v0.2.1", "body": "<!-- install -->\n## Install\n<!-- /install -->\n\n## What's Changed\n* Fix focus by @itbm\n\n` + "```" + `\n# not a heading\n` + "```" + `\n"},
+		{"tag_name": "v0.3.0-beta.1", "body": "A pre-release.", "prerelease": true},
+		{"tag_name": "v0.2.5", "body": "A draft.", "draft": true},
+		{"tag_name": "v0.1.5", "body": "<!-- install -->\nOnly the install steps.\n<!-- /install -->\n"},
+		{"tag_name": "nightly", "body": "Not a version."},
+		{"tag_name": "v0.10.0", "body": "Newer than this release."},
+		{"tag_name": "v0.1.0", "body": "# Bench 0.1.0\n\nThe first release."}
+	]`
+	if err := os.WriteFile(filepath.Join(dir, "releases.json"), []byte(history), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	args = append(args, "-history", filepath.Join(dir, "releases.json"))
+	if err := run(args, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(dir, "appcast.xml"))
+	var f feed
+	if err := xml.Unmarshal(data, &f); err != nil {
+		t.Fatalf("the appcast isn't XML: %v\n%s", err, data)
+	}
+	want := `## Bench 0.3.0
+
+### What's Changed
+* Show every version's changes by @itbm
+
+**Full Changelog**: https://github.com/itbm/bench/compare/v0.2.1...v0.3.0
+
+## Bench 0.2.1
+
+### What's Changed
+* Fix focus by @itbm
+
+` + "```" + `
+# not a heading
+` + "```" + `
+
+## Bench 0.2.0
+
+### What's Changed
+* Tabs by @itbm
+
+## Bench 0.1.0
+
+The first release.
+`
+	if got := f.Items[0].Description.Text; got != want {
+		t.Errorf("description =\n%s\nwant\n%s", got, want)
+	}
+}
+
+// TestAppcastHistoryLimit checks that the notes have at most maxEarlier
+// earlier releases, the newest ones.
+func TestAppcastHistoryLimit(t *testing.T) {
+	var list []string
+	for i := range maxEarlier + 5 {
+		list = append(list, fmt.Sprintf(`{"tag_name": "v0.2.%d", "body": "Release %d."}`, i, i))
+	}
+	got, err := earlierReleases([]byte("["+strings.Join(list, ",")+"]"), "0.3.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != maxEarlier || got[0].Version != fmt.Sprintf("0.2.%d", maxEarlier+4) || got[len(got)-1].Version != "0.2.5" {
+		t.Errorf("got %d releases, from %s to %s; want %d, from 0.2.%d to 0.2.5", len(got), got[0].Version, got[len(got)-1].Version, maxEarlier, maxEarlier+4)
+	}
+	if _, err := earlierReleases([]byte(`{"message": "Not Found"}`), "0.3.0"); err == nil {
+		t.Error("an answer that isn't a list of releases is accepted")
 	}
 }
 
