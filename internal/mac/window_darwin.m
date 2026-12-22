@@ -108,6 +108,13 @@ NSWindow *benchBenchWindow(void) {
 	return gWindow;
 }
 
+BOOL benchBenchHere(void) {
+	if (gWindow != nil && gWindow.isVisible && gWindow.isOnActiveSpace) {
+		return YES;
+	}
+	return benchScreenWindowHere();
+}
+
 NSWindow *benchLiveWindow(void *pointer) {
 	if (pointer == NULL) {
 		return nil;
@@ -256,6 +263,7 @@ static void benchActiveChanged(void) {
 		// The user went to another app before the web view waiting for the
 		// focus (see benchLowerFocus) was shown: it's not to take it later.
 		gShownFocus = nil;
+		benchScreenForgetFocus();
 	}
 }
 
@@ -367,15 +375,7 @@ void benchYieldFocusFrom(NSView *view) {
 	if (gShownFocus == view) {
 		gShownFocus = nil; // It isn't to be shown after all.
 	}
-	NSWindow *screenWindow = view.window;
-	if (screenWindow != nil && screenWindow != gWindow && benchScreenWindowKey(screenWindow) != nil) {
-		NSResponder *responder = screenWindow.firstResponder;
-		WKWebView *ui = benchFindUIWebView(screenWindow);
-		if (ui != nil && [responder isKindOfClass:[NSView class]] && [(NSView *)responder isDescendantOf:view]) {
-			[screenWindow makeFirstResponder:ui];
-		}
-		return;
-	}
+	benchScreenYieldFocusFrom(view);
 	if (gWindow != nil && view.window == gWindow && benchIsFocusedIn(view)) {
 		benchMakeFirstResponder(nil);
 	}
@@ -432,13 +432,18 @@ static void benchLowerFocus(void) {
 	benchMakeFirstResponder(target);
 }
 
+BOOL benchShownFocusStands(CFAbsoluteTime since) {
+	return CFAbsoluteTimeGetCurrent() - since <= BenchShownFocusWait;
+}
+
 void benchFocusShownView(NSView *view) {
+	benchScreenFocusShownView(view);
 	NSView *target = gShownFocus;
 	if (target == nil || target != view || gRaised) {
 		return;
 	}
 	gShownFocus = nil;
-	if (CFAbsoluteTimeGetCurrent() - gShownFocusSince <= BenchShownFocusWait && benchUIHasFocus()) {
+	if (benchShownFocusStands(gShownFocusSince) && benchUIHasFocus()) {
 		benchMakeFirstResponder(view);
 	}
 }
@@ -486,7 +491,6 @@ BOOL benchBenchPressHeld(void) {
 	return (uint32_t)press == count;
 }
 
-// benchAttachOnMain makes window Bench's window.
 // benchAcceptsFirstMouse answers YES, so that a click on Bench's window
 // while another app is active both activates Bench and acts, as it does in
 // Electron apps with acceptFirstMouse. Bench sits under the docked windows,
@@ -600,6 +604,7 @@ NSView *_Nullable benchMakeWebContainer(NSWindow *window, NSView *_Nullable refe
 	return container;
 }
 
+// benchAttachOnMain makes window Bench's window.
 static void benchAttachOnMain(NSWindow *window) {
 	if (window == gWindow || benchStopped()) {
 		return;

@@ -55,9 +55,9 @@ func NewUpdater() *Updater {
 }
 
 // Start loads and starts Sparkle, once the app is running. found hears of
-// each newer version that a scheduled look finds, finished that Sparkle is done
-// with it, and failed of what went wrong, such as a look that failed. They
-// may be called on any goroutine, and must not block.
+// each newer version that a scheduled look finds, finished that Sparkle is
+// done with it, and failed of what went wrong, such as a look that failed.
+// They may be called on any goroutine, and must not block.
 func (u *Updater) Start(found func(version string), finished func(), failed func(err error)) {
 	u.mu.Lock()
 	defer u.mu.Unlock()

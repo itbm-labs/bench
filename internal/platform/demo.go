@@ -130,8 +130,8 @@ var demoDockBadges = map[string]string{
 }
 
 // demoWebTitles are the titles of the pages at the example config's
-// addresses, which the browser preview starts with: each page's name, after a count of unread messages, as web
-// mail and chat sites put one.
+// addresses, which the browser preview starts with: each page's name, after
+// a count of unread messages, as web mail and chat sites put one.
 var demoWebTitles = map[string]string{
 	"https://app.slack.com/client":     "(3) Slack",
 	"https://outlook.office.com/mail/": "(12) Outlook",

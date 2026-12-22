@@ -240,14 +240,13 @@ static void benchWatchWorkspace(void) {
 	}
 
 	// The user went to another desktop (Space). It's reported only while
-	// Bench's window is on a desktop that's shown, which, with "Displays
-	// have separate Spaces" on, includes a change on another display: Go
-	// looks again then for the windows that it couldn't see from another
-	// desktop. Arranging from another desktop would only find them away.
+	// one of Bench's windows is on a desktop that's shown, which, with
+	// "Displays have separate Spaces" on, includes a change on another
+	// display: Go looks again then for the windows that it couldn't see
+	// from another desktop. Arranging from another desktop would only find them away.
 	id space = [center addObserverForName:NSWorkspaceActiveSpaceDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
 		(void)note;
-		NSWindow *window = benchBenchWindow();
-		if (window != nil && window.isVisible && window.isOnActiveSpace) {
+		if (benchBenchHere()) {
 			benchEmitQueued(BENCH_EV_DESKTOP_CHANGED);
 		}
 	}];

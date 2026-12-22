@@ -2475,9 +2475,9 @@ void benchWebPopOut(const char *itemID, const char *title) {
 		item.visible = NO;
 
 		[window center];
+		benchActivateBench();
 		[window makeKeyAndOrderFront:nil];
 		[window makeFirstResponder:web];
-		[NSApp activate];
 		[item showWaitingPrompts];
 		[item reloadAfterCrash];
 	});

@@ -40,13 +40,19 @@ func (f *Fake) QuitApp(bundleID string) error {
 	if a == nil || !a.running {
 		return fmt.Errorf("quitting %s: it isn't running", bundleID)
 	}
+	f.quitLocked(a)
+	return nil
+}
+
+// quitLocked quits an app, sending AppTerminated, and DockBadgesChanged if
+// that changes the badges.
+func (f *Fake) quitLocked(a *fakeApp) {
 	app := f.appLocked(a)
 	badges := f.dockBadgesLocked()
 	f.stopLocked(a)
 	app.Active, app.Hidden = false, false
 	f.emitLocked(Event{Kind: AppTerminated, App: app})
 	f.badgesChangedSinceLocked(badges)
-	return nil
 }
 
 // StartAgent starts an installed app that isn't regular (AppNotRegular),
@@ -152,9 +158,9 @@ func (f *Fake) FocusWindow(id WindowID) error {
 }
 
 // UserMoveWindow moves or resizes a window as the user would by dragging it,
-// as the window accepts it (see WithSizeStep and WithMinSize). It sends WindowResized if the size
-// changed and WindowMoved if the position changed, with MouseDown set,
-// whatever SetEmitOwnMoves says.
+// as the window accepts it (see WithSizeStep and WithMinSize). It sends
+// WindowResized if the size changed and WindowMoved if the position
+// changed, with MouseDown set, whatever SetEmitOwnMoves says.
 func (f *Fake) UserMoveWindow(id WindowID, frame layout.Rect) error {
 	return f.moveWindowBy(id, frame, true)
 }
@@ -307,8 +313,8 @@ func (f *Fake) DropWindow(id WindowID, pointer Point) error {
 // DragPopOut drags one of Bench's own popped-out windows, a web page's or a
 // terminal's, by its title bar, to frame, with the pointer at pointer, and
 // sends WindowDragged for the item while TrackDrags is on. The Fake doesn't
-// keep those windows: the first drag's frame is taken as where the window
-// was, unless from says otherwise. DropPopOut ends the drag.
+// keep those windows, so from says where the window was as the drag began;
+// it's used only for the first call of a drag. DropPopOut ends the drag.
 func (f *Fake) DragPopOut(itemID string, from, frame layout.Rect, pointer Point) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

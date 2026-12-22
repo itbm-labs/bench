@@ -646,12 +646,7 @@ func (f *Fake) PressClose(w Window) error {
 	case fw.closeHides:
 		fw.otherDesktop = true
 	case a != nil && a.quitsWithLastWindow && len(f.windowIDsLocked(a.bundleID)) == 1:
-		app := f.appLocked(a)
-		badges := f.dockBadgesLocked()
-		f.stopLocked(a)
-		app.Active, app.Hidden = false, false
-		f.emitLocked(Event{Kind: AppTerminated, App: app})
-		f.badgesChangedSinceLocked(badges)
+		f.quitLocked(a)
 	default:
 		f.removeWindowLocked(w.ID)
 		f.emitWindowLocked(WindowDestroyed, fw)

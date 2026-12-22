@@ -639,9 +639,9 @@ func (f *Fake) SetHistoryLimit(n int) {
 }
 
 // SetWebPages makes ShowWebView and LoadWebView send a WebURL event when
-// they give a web view an address to load, as the real web view does once the page comes
-// into view, with the address in Body and the Page that describe gives for
-// it. The Fake's web views load nothing, so it's for the browser preview,
+// they give a web view an address to load, as the real web view does once
+// the page comes into view, with the address in Body and the Page that
+// describe gives for it. The Fake's web views load nothing, so it's for the browser preview,
 // whose placeholders then show each page's host. describe is called with
 // the Fake's lock held, so it mustn't call the Fake. A nil describe, the
 // default, sends nothing.
@@ -652,9 +652,9 @@ func (f *Fake) SetWebPages(describe func(address string) Page) {
 }
 
 // SetWebTitles makes ShowWebView and LoadWebView send a WebTitle event
-// when they give a web view an address to load, after its WebURL event, with the title that
-// title gives for the address, as the real web view does once the page
-// has loaded. A "" title sends nothing. The Fake's web views load nothing,
+// when they give a web view an address to load, after its WebURL event,
+// with the title that title gives for the address, as the real web view
+// does once the page has loaded. A "" title sends nothing. The Fake's web views load nothing,
 // so it's for the browser preview, whose pages then have titles. title is
 // called with the Fake's lock held, so it mustn't call the Fake. A nil
 // title, the default, sends nothing.
@@ -796,11 +796,7 @@ func defaultAppPath(name string) string { return "/Applications/" + name + ".app
 func (f *Fake) AddWindow(bundleID, title string, opts ...WindowOption) Window {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	a := f.apps[bundleID]
-	if a == nil {
-		a = &fakeApp{bundleID: bundleID, name: bundleID, regular: true}
-		f.apps[bundleID] = a
-	}
+	a := f.appForSetupLocked(bundleID, bundleID)
 	if !a.running {
 		f.startLocked(a)
 	}
@@ -1123,9 +1119,9 @@ type Call struct {
 	Rect layout.Rect
 	// Arg holds any other argument as text: OpenApp's URL, Park's screen
 	// ID, a web view ID, with KeepWebViewRunning's flag after a space,
-	// SetRaised's and Trusted's flag, Notify's item ID,
-	// SetBadge's count, OpenTextFile's and ShowInFinder's path,
-	// ChooseToAdd's folder, or OpenSettings' pane.
+	// SetRaised's and Trusted's flag, Notify's item ID, SetBadge's count,
+	// OpenTextFile's and ShowInFinder's path, ChooseToAdd's folder, or
+	// OpenSettings' pane.
 	Arg string
 }
 

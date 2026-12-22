@@ -136,7 +136,8 @@ static NSUInteger benchNotesEnd(NSString *text, NSString *installed) {
 @implementation BenchUpdaterDelegate
 
 // check_for_updates decides whether Sparkle looks on its schedule, and
-// update_interval how often, so Sparkle never asks. Info.plist's SUEnableAutomaticChecks says so too.
+// update_interval how often, so Sparkle never asks. Info.plist's
+// SUEnableAutomaticChecks says so too.
 - (BOOL)updaterShouldPromptForPermissionToCheckForUpdates:(id)updater {
 	(void)updater;
 	return NO;
@@ -170,8 +171,7 @@ static NSUInteger benchNotesEnd(NSString *text, NSString *installed) {
 }
 
 // Bench, not Sparkle, shows the news of a version that a scheduled look
-// found.
-// Sparkle still shows what a look that the user asked for finds.
+// found. Sparkle still shows what a look that the user asked for finds.
 - (BOOL)standardUserDriverShouldHandleShowingScheduledUpdate:(id)update andInImmediateFocus:(BOOL)immediateFocus {
 	(void)update;
 	(void)immediateFocus;
