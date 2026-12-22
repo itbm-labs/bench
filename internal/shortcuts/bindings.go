@@ -37,14 +37,14 @@ func AddedKeys(field string) string {
 }
 
 // Bindings expands the [shortcuts] config into every binding: tabs 1 to 9,
-// next and previous tab, jump, show all tabs, rearrange, focus and move in four directions,
-// next and previous window (next_window, and next_window with Shift added),
-// zoom pane, the keys that arrange the panes (grow and shrink pane, equal
-// panes, and next and previous layout), the last used tab, adding the front
-// window to the focused pane, undo, the drop-down, and sending the shown
-// window to tabs 1 to 9 and the last used tab. It returns the bindings that
-// parse and an error for each that doesn't, naming the field: each error is
-// a *FieldError.
+// next and previous tab, jump, show all tabs, rearrange, focus and move in
+// four directions, next and previous window (next_window, and next_window
+// with Shift added), zoom pane, the keys that arrange the panes (grow and
+// shrink pane, equal panes, and next and previous layout), the last used
+// tab, adding the front window to the focused pane, undo, the drop-down, and
+// sending the shown window to tabs 1 to 9 and the last used tab. It returns
+// the bindings that parse and an error for each that doesn't, naming the
+// field: each error is a *FieldError.
 //
 // An empty field turns its bindings off without an error. When two fields
 // make the same shortcut, the first in that order keeps it and the other

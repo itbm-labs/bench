@@ -192,6 +192,11 @@ func (l *logged) HideWebView(id string) {
 	l.log.Debug("HideWebView", "item", id)
 }
 
+func (l *logged) CloseWebView(id string) {
+	l.Platform.CloseWebView(id)
+	l.log.Debug("CloseWebView", "item", id)
+}
+
 func (l *logged) PopOutWebView(id, title string) error {
 	return l.call(l.Platform.PopOutWebView(id, title), "PopOutWebView", "item", id)
 }
@@ -407,6 +412,21 @@ func (l *logged) EmitEvent(ev Event) {
 	if d, ok := l.Platform.(interface{ EmitEvent(Event) }); ok {
 		d.EmitEvent(ev)
 	}
+}
+
+// ShowPreview leaves out the target's title, as every line does.
+func (l *logged) ShowPreview(target PreviewTarget, anchor layout.Rect) error {
+	return l.call(l.Platform.ShowPreview(target, anchor), "ShowPreview", "window", target.Window, "item", target.WebViewID, "anchor", anchor)
+}
+
+func (l *logged) HidePreview() {
+	l.Platform.HidePreview()
+	l.log.Debug("HidePreview")
+}
+
+// Notify leaves out what the notification says.
+func (l *logged) Notify(n Notification) error {
+	return l.call(l.Platform.Notify(n), "Notify", "item", n.ItemID)
 }
 
 // SetBadge logs the count, which changes only as items come to need the user,

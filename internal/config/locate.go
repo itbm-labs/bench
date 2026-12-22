@@ -72,10 +72,17 @@ func tomlKeys(t reflect.Type) []string {
 // suggest returns the known field of a kind of table that's closest to
 // name, if one is close enough to be a likely typo.
 func suggest(kind, name string) string {
+	return nearest(knownFields[kind], name)
+}
+
+// nearest returns the word closest to s, ignoring s's case, if one is close
+// enough to be a likely slip: at most two letters out. The words are in
+// lower case, and the first of the closest wins.
+func nearest(words []string, s string) string {
 	best, bestDist := "", 3
-	for _, k := range knownFields[kind] {
-		if d := editDistance(strings.ToLower(name), k); d < bestDist && d < len(k) {
-			best, bestDist = k, d
+	for _, w := range words {
+		if d := editDistance(strings.ToLower(s), w); d < bestDist && d < len(w) {
+			best, bestDist = w, d
 		}
 	}
 	return best

@@ -5,7 +5,7 @@
 // Shortcuts, Jump to…, and the status bar's key hints open it, and its
 // Change Shortcuts… opens Settings ▸ Keyboard.
 
-import { openerKey, store, update } from './state.js';
+import { showOverlay, store, update } from './state.js';
 import { esc, ICONS } from './util.js';
 import { addedText, displayOf } from './keyboard-settings.js';
 
@@ -39,13 +39,7 @@ const TERMINAL_KEYS = [
 export function openShortcuts() {
   const { ui } = store;
   if (ui.overlay === 'shortcuts') return;
-  if (!ui.overlay) ui.opener = openerKey();
-  ui.menu = null;
-  ui.paneLater = null;
-  ui.add = null;
-  ui.editor = null;
-  ui.settings = null;
-  ui.overlay = 'shortcuts';
+  showOverlay('shortcuts');
   ui.pendingFocus = 'shortcuts-done';
   update();
 }

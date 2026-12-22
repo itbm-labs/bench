@@ -161,6 +161,10 @@ NSView *_Nullable benchWebContainerView(void);
 // benchBenchWindow returns Bench's window, or nil. Main thread only.
 NSWindow *_Nullable benchBenchWindow(void);
 
+// benchBenchHere reports whether Bench's window, or a display's (decision
+// 79), is on screen, on a desktop (Space) that's shown. Main thread only.
+BOOL benchBenchHere(void);
+
 // benchLiveWindow returns the app's window at pointer, a window pointer
 // that Go read on another thread, or nil if no window of the app's is
 // there: the window may have closed, and been freed, since. pointer isn't
@@ -194,8 +198,9 @@ void benchActivateBench(void);
 
 // benchFocusView activates Bench, brings its window forward, and gives view
 // (a web view in it), or the UI's web view for nil, the keyboard focus.
-// While Bench is raised, a web view gets it when Bench is lowered. Main
-// thread only.
+// While Bench is raised, a web view gets it when Bench is lowered. A web
+// view in a display's window brings that window forward instead, and gets
+// the focus unless it's hidden. Main thread only.
 void benchFocusView(NSView *_Nullable view);
 
 // benchYieldFocusFrom gives the UI's web view the keyboard focus if view,
@@ -228,6 +233,28 @@ void benchWebAttachScreenContainer(NSString *key, NSView *container);
 void benchWebDetachScreenContainer(NSString *key);
 
 // ---------- Displays' windows (screenwin_darwin.m, decision 79) ----------
+
+// benchShownFocusStands reports whether a web view that was still hidden
+// as its window was lowered, at since (CFAbsoluteTimeGetCurrent), may still
+// take the keyboard focus as it's shown: Go shows the web views straight
+// after lowering the window, so one shown later isn't shown for that. Any
+// thread.
+BOOL benchShownFocusStands(CFAbsoluteTime since);
+
+// benchScreenWindowHere reports whether a display's window is on screen, on
+// a desktop (Space) that's shown. Main thread only.
+BOOL benchScreenWindowHere(void);
+
+// benchScreenFocusShownView is benchFocusShownView for a web view in a
+// display's window, and benchScreenYieldFocusFrom benchYieldFocusFrom.
+// They do nothing for a view in another window. Main thread only.
+void benchScreenFocusShownView(NSView *view);
+void benchScreenYieldFocusFrom(NSView *view);
+
+// benchScreenForgetFocus has no web view in a display's window take the
+// keyboard focus as it's shown, once the user has gone to another app. Main
+// thread only.
+void benchScreenForgetFocus(void);
 
 // benchContainerForWindow returns the view that holds web views in one of
 // Bench's windows: a display's window, by its key, or the main window's

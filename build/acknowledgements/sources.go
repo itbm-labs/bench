@@ -61,10 +61,15 @@ type goPackage struct {
 // files returns the package's files that the build compiles or embeds.
 func (p *goPackage) files() []string {
 	var all []string
-	for _, names := range [][]string{p.GoFiles, p.CgoFiles, p.CFiles, p.CXXFiles, p.MFiles, p.HFiles, p.SFiles, p.SysoFiles, p.EmbedFiles} {
-		all = append(all, names...)
+	for _, names := range p.fileLists() {
+		all = append(all, *names...)
 	}
 	return all
+}
+
+// fileLists returns the package's lists of files, always in the same order.
+func (p *goPackage) fileLists() []*[]string {
+	return []*[]string{&p.GoFiles, &p.CgoFiles, &p.CFiles, &p.CXXFiles, &p.MFiles, &p.HFiles, &p.SFiles, &p.SysoFiles, &p.EmbedFiles}
 }
 
 // A goModule is a module as go list reports it.
@@ -110,7 +115,7 @@ func load(root string) (*sources, error) {
 	return src, nil
 }
 
-// makeVariables are the Makefile's ARCHS and APP_TAGS.
+// makeArchs and makeTags match the Makefile's ARCHS and APP_TAGS.
 var (
 	makeArchs = regexp.MustCompile(`(?m)^ARCHS \?= *(.*)$`)
 	makeTags  = regexp.MustCompile(`(?m)^APP_TAGS \?= *(.*)$`)
@@ -165,22 +170,14 @@ func (src *sources) list(arch string) error {
 
 // merge adds the files of another architecture's build of the package.
 func (p *goPackage) merge(o *goPackage) {
-	add := func(to *[]string, names []string) {
-		for _, n := range names {
-			if !slices.Contains(*to, n) {
-				*to = append(*to, n)
+	others := o.fileLists()
+	for i, list := range p.fileLists() {
+		for _, name := range *others[i] {
+			if !slices.Contains(*list, name) {
+				*list = append(*list, name)
 			}
 		}
 	}
-	add(&p.GoFiles, o.GoFiles)
-	add(&p.CgoFiles, o.CgoFiles)
-	add(&p.CFiles, o.CFiles)
-	add(&p.CXXFiles, o.CXXFiles)
-	add(&p.MFiles, o.MFiles)
-	add(&p.HFiles, o.HFiles)
-	add(&p.SFiles, o.SFiles)
-	add(&p.SysoFiles, o.SysoFiles)
-	add(&p.EmbedFiles, o.EmbedFiles)
 }
 
 // goCommand runs the go command in dir, with env added to the environment,

@@ -354,8 +354,8 @@ func (a *appMenu) start() {
 	a.root.Update()
 }
 
-// retick ticks the item of the layout mode the engine last said again,
-// after Wails has ticked a layout item, or a tab, that the engine refused.
+// retick ticks the items as the engine last said again, after Wails has
+// ticked a layout, a tab, or Keep Running, that the engine refused.
 func (a *appMenu) retick() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -527,10 +527,6 @@ func (a *appMenu) addTabMenu(m workspace.MenuBar) {
 	if len(m.Tabs) > 0 {
 		tab.AddSeparator()
 	}
-	// While any tab has a colour, each has a dot of its colour before its
-	// name, and a tab with none a blank image as wide, so that the names
-	// line up (decision 74).
-	coloured := slices.ContainsFunc(m.Tabs, func(t workspace.MenuBarTab) bool { return t.Colour != "" })
 	for i := range m.Tabs {
 		item := a.bind(tab.AddRadio("", false), func() {
 			a.do.act(func(e engine) error {
@@ -541,12 +537,20 @@ func (a *appMenu) addTabMenu(m workspace.MenuBar) {
 				return err
 			})
 		})
-		if coloured {
-			item.SetBitmap(menuDot(m.Tabs[i].Colour))
-			a.dots[item] = m.Tabs[i].Colour
-		}
+		a.setDot(item, m.Tabs, i)
 		a.items.tabs = append(a.items.tabs, item)
 	}
+}
+
+// setDot gives a menu item for one of tabs its dot. While any tab has a
+// colour, each has a dot of its colour before its name, and a tab with none
+// a blank image as wide, so that the names line up (decision 74).
+func (a *appMenu) setDot(item *application.MenuItem, tabs []workspace.MenuBarTab, i int) {
+	if !slices.ContainsFunc(tabs, func(t workspace.MenuBarTab) bool { return t.Colour != "" }) {
+		return
+	}
+	item.SetBitmap(menuDot(tabs[i].Colour))
+	a.dots[item] = tabs[i].Colour
 }
 
 // sameColours reports whether two lists of tabs, as long as each other,
@@ -586,15 +590,11 @@ func (a *appMenu) addPaneMenu(m workspace.MenuBar) {
 	// Move to Tab's tabs have their dots as the Tab menu's do, as the ⋯
 	// menu's Move to Tab has them (decision 74).
 	moveTo := application.NewMenu()
-	coloured := slices.ContainsFunc(m.Tabs, func(t workspace.MenuBarTab) bool { return t.Colour != "" })
 	for i := range m.Tabs {
 		item := a.add(moveTo, "", a.act(func(e engine, m workspace.MenuBar) error {
 			return e.MoveItemToTab(m.Pane.Item, i)
 		}))
-		if coloured {
-			item.SetBitmap(menuDot(m.Tabs[i].Colour))
-			a.dots[item] = m.Tabs[i].Colour
-		}
+		a.setDot(item, m.Tabs, i)
 		it.moveToTabs = append(it.moveToTabs, item)
 	}
 	if len(m.Tabs) > 0 {

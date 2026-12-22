@@ -516,3 +516,32 @@ func TestLoggedPageControls(t *testing.T) {
 		t.Errorf("the log has the text found:\n%s", logs)
 	}
 }
+
+// The calls about previews, notifications, and closing a page reach the
+// platform, and the log says what they're about but not the text in them.
+func TestLoggedLeavesOutTextOfPreviewsAndNotifications(t *testing.T) {
+	f := NewFake(clock.NewFake(time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)))
+	w := f.AddWindow("dev.zed.Zed", "main.go")
+	var buf syncBuffer
+	p := Logged(f, slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	_ = p.ShowPreview(PreviewTarget{Window: w.ID, Title: "payroll"}, layout.Rect{W: 100, H: 20})
+	p.HidePreview()
+	_ = p.Notify(Notification{ItemID: "w1", Title: "payroll", Subtitle: "payroll", Body: "payroll"})
+	p.CloseWebView("w1")
+	logs := buf.String()
+	var called []string
+	for _, c := range f.Calls() {
+		called = append(called, c.Method)
+	}
+	for _, method := range []string{"ShowPreview", "HidePreview", "Notify", "CloseWebView"} {
+		if !slices.Contains(called, method) {
+			t.Errorf("%s didn't reach the platform: %v", method, called)
+		}
+		if !strings.Contains(logs, "msg="+method) {
+			t.Errorf("the log lacks %s:\n%s", method, logs)
+		}
+	}
+	if strings.Contains(logs, "payroll") {
+		t.Errorf("the log has the text:\n%s", logs)
+	}
+}

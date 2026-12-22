@@ -28,7 +28,7 @@
 // Control-click, which macOS makes a contextmenu event
 // (overviewContextMenu).
 
-import { act, closeOverlay, openerKey, store, switchTab, update } from './state.js';
+import { act, closeOverlay, openerKey, showOverlay, store, switchTab, update } from './state.js';
 import { renderMini } from './editor.js';
 import { fold } from './palette.js';
 import { captureMarks, captureNotes, NOT_LOADED, tabCaptureMark, tabCaptureText } from './pages.js';
@@ -47,13 +47,7 @@ const OTHERS = 4;
 export function openOverview() {
   const { ui, view } = store;
   if (!view) return;
-  if (!ui.overlay) ui.opener = openerKey();
-  ui.menu = null;
-  ui.paneLater = null;
-  ui.overlay = 'overview';
-  ui.add = null;
-  ui.editor = null;
-  ui.settings = null;
+  showOverlay('overview');
   const last = view.lastTab >= 0 && view.lastTab !== view.current && view.tabs[view.lastTab] ? view.lastTab : view.current;
   ui.overview = { query: '', sel: last, hold: 0 };
   ui.pendingFocus = 'overview-query';
@@ -133,19 +127,22 @@ function chosenTab(view, o) {
 // windowsOf returns the IDs of a tab's windows, pane by pane, leaving out
 // those whose window has closed, which are out of sight.
 function windowsOf(view, t) {
-  return leaves(t.root).flatMap((p) => (p.items || []).filter((id) => {
+  return leaves(t.root).flatMap((p) => inSight(view, p));
+}
+
+// inSight returns the IDs of a pane's windows, leaving out those whose
+// window has closed.
+function inSight(view, p) {
+  return (p.items || []).filter((id) => {
     const it = itemOf(view, id);
     return it && !it.hidden;
-  }));
+  });
 }
 
 // shownIn returns the ID of the window that a pane shows: its active one,
 // or its first that's in sight.
 function shownIn(view, p) {
-  const ids = (p.items || []).filter((id) => {
-    const it = itemOf(view, id);
-    return it && !it.hidden;
-  });
+  const ids = inSight(view, p);
   return ids.includes(p.active) ? p.active : ids[0] || '';
 }
 
@@ -344,6 +341,7 @@ function card(view, i, chosen, ratio) {
   const t = view.tabs[i];
   const ids = windowsOf(view, t);
   const problems = ids.filter((id) => markerOf(itemOf(view, id)) === 'problem').length;
+  const problemText = problems === 1 ? '1 window has a problem' : problems ? problems + ' windows have a problem' : '';
   const notLoaded = ids.filter((id) => (itemOf(view, id) || {}).notLoaded).length;
   const shown = leaves(t.root).map((p) => shownIn(view, p)).filter(Boolean);
   const notes = [
@@ -354,15 +352,14 @@ function card(view, i, chosen, ratio) {
     unreadText(t.unread).toLowerCase(),
     notLoaded ? (notLoaded === 1 ? '1 page not loaded yet' : notLoaded + ' pages not loaded yet') : '',
     t.attention ? needsYouText(t.attention) : '',
-    problems ? (problems === 1 ? '1 window has a problem' : problems + ' windows have a problem') : '',
+    problemText,
     tabCaptureText(t),
     tabAgentText(t),
   ].filter(Boolean);
   const label = t.name + (t.shortcut ? ' ' + t.shortcut : '') + ', ' + notes.join(', ');
-  const problemText = problems === 1 ? '1 window has a problem' : problems + ' windows have a problem';
   const marks = unreadMark('overview-unread', t.unread) + tabCaptureMarkOnly(t) + tabAgentMark(t)
     + (t.attention ? bellMark('overview-bell', needsYouText(t.attention), t.attention) : '')
-    + (problems ? '<span class="overview-problem" aria-hidden="true" title="' + esc(problemText) + '">' + ICONS.warning + '</span>' : '');
+    + (problemText ? '<span class="overview-problem" aria-hidden="true" title="' + esc(problemText) + '">' + ICONS.warning + '</span>' : '');
   return '<div class="overview-card" role="option" id="overview-card-' + i + '" data-action="overview-tab" data-index="' + i + '"'
     + ' aria-selected="' + chosen + '"' + (i === view.current ? ' data-current="true"' : '') + ' aria-label="' + esc(label) + '">'
     + '<div class="overview-card-head">' + (anyColoured(view) ? tabDot(t) : '') + '<span class="overview-name">' + esc(t.name) + '</span>' + marks

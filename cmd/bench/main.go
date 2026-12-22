@@ -177,21 +177,19 @@ func (c *cli) runCommand(cmd *command, args []string) int {
 
 // report prints an error and returns the exit status for it.
 func (c *cli) report(cmd *command, fs *flag.FlagSet, err error) int {
-	var usage *usageError
-	var exit exitStatus
-	switch {
-	case err == nil:
+	if err == nil {
 		return exitOK
-	case errors.As(err, &exit):
+	}
+	if exit, ok := errors.AsType[exitStatus](err); ok {
 		return int(exit)
-	case errors.As(err, &usage):
+	}
+	if _, ok := errors.AsType[*usageError](err); ok {
 		fmt.Fprintf(c.stderr, "%s: %v\n\n", prefix(cmd), sentence(err.Error()))
 		c.printUsage(c.stderr, cmd, fs)
 		return exitUsage
-	default:
-		fmt.Fprintf(c.stderr, "%s: %v\n", prefix(cmd), sentence(err.Error()))
-		return exitError
 	}
+	fmt.Fprintf(c.stderr, "%s: %v\n", prefix(cmd), sentence(err.Error()))
+	return exitError
 }
 
 // prefix starts an error message about a command.
@@ -296,6 +294,12 @@ func usageErrorf(format string, args ...any) error {
 // unexpectedArgs is the usage error for a command that takes no arguments.
 func unexpectedArgs(args []string) error {
 	return usageErrorf("unexpected argument %q", args[0])
+}
+
+// unexpectedAppArgs is the usage error for the app, whose first argument may
+// be meant as a command.
+func unexpectedAppArgs(args []string) error {
+	return usageErrorf("unexpected argument %q; see bench help for the commands", args[0])
 }
 
 // exitStatus is an error that ends a command with a status, having already

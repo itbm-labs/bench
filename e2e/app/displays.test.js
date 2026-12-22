@@ -67,7 +67,7 @@ test('A tab on another display shows in Bench\'s window there, and joins the mai
   assert.equal(await page.inputValue('#tab-screen'), 'Laptop');
   await page.fill('#tab-name', 'Docs');
   await page.selectOption('#tab-screen', 'Monitor');
-  assert.match(await page.textContent('#tab-screen-text'), /Bench’s window on Monitor/);
+  assert.match(await page.textContent('#tab-screen-text'), /Bench's window on Monitor/);
   await page.click('[data-key="editor-save"]');
   v = await waitView(page, (x, key) => (x.windows || []).some((w) => w.key === key), MONITOR);
   const docs = v.tabs[tabIndex(v, 'Docs')];
@@ -127,6 +127,14 @@ test('Move to Display moves a tab, and the main window keeps a tab of its own', 
     assert.equal(await p.locator('#menu-sub .menu-item:has(.menu-label:text-is("' + on + '"))').isDisabled(), true);
     await p.locator('#menu-sub .menu-item:has(.menu-label:text-is("' + to + '"))').click();
   };
+
+  // Its submenu opens with the pointer over it too, without a click.
+  await page.click('#titlebar .tab[data-index="' + tabIndex(v, 'Research') + '"]', { button: 'right' });
+  await page.hover('#tab-menu [data-action="menu-sub"]:has-text("Move to Display")');
+  await page.waitForSelector('#menu-sub .menu-item:has(.menu-label:text-is("Monitor"))');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#tab-menu', { state: 'detached' });
 
   await moveTab(page, 'Research', 'Monitor', 'Laptop (Main Window)');
   await waitForToast(page, 'Moved Research to Monitor.');

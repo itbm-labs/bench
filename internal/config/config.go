@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -14,9 +15,9 @@ func (c *Config) Clone() *Config {
 	out := &Config{
 		Settings:  c.Settings,
 		Shortcuts: c.Shortcuts,
-		Launchers: cloneSlice(c.Launchers),
-		Tabs:      cloneSlice(c.Tabs),
-		Rules:     cloneSlice(c.Rules),
+		Launchers: slices.Clone(c.Launchers),
+		Tabs:      slices.Clone(c.Tabs),
+		Rules:     slices.Clone(c.Rules),
 	}
 	for i := range out.Launchers {
 		out.Launchers[i].StartAgain = cloneBool(out.Launchers[i].StartAgain)
@@ -29,10 +30,10 @@ func (c *Config) Clone() *Config {
 
 // Clone returns a deep copy of a [[tab]] entry.
 func (t Tab) Clone() Tab {
-	t.Sizes = cloneSlice(t.Sizes)
-	t.Panes = cloneSlice(t.Panes)
+	t.Sizes = slices.Clone(t.Sizes)
+	t.Panes = slices.Clone(t.Panes)
 	for j := range t.Panes {
-		items := cloneSlice(t.Panes[j].Items)
+		items := slices.Clone(t.Panes[j].Items)
 		for k := range items {
 			items[k].StartAgain = cloneBool(items[k].StartAgain)
 			items[k].KeepRunning = cloneBool(items[k].KeepRunning)
@@ -49,13 +50,6 @@ func cloneBool(b *bool) *bool {
 	}
 	v := *b
 	return &v
-}
-
-func cloneSlice[T any](s []T) []T {
-	if s == nil {
-		return nil
-	}
-	return append(make([]T, 0, len(s)), s...)
 }
 
 // TabIndex returns the index of the tab with the given name, or -1. An exact

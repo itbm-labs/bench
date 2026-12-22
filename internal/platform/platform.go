@@ -331,11 +331,12 @@ const (
 	SessionActive  EventKind = "session-active"
 	ScreenUnlocked EventKind = "screen-unlocked"
 	// DesktopChanged: the user went to another desktop (Space)
-	// (NSWorkspaceActiveSpaceDidChangeNotification), and Bench's window is
-	// on a desktop that's shown. With "Displays have separate Spaces" on,
-	// as it is by default, that includes a change on another display,
-	// while Bench's window stays where it was. It isn't sent while Bench's
-	// window is on a desktop that isn't shown, or is hidden or minimised.
+	// (NSWorkspaceActiveSpaceDidChangeNotification), and Bench's window, or
+	// one that it has on another display, is on a desktop that's shown.
+	// With "Displays have separate Spaces" on, as it is by default, that
+	// includes a change on another display, while Bench's windows stay
+	// where they were. It isn't sent while each of Bench's windows is on a
+	// desktop that isn't shown, or is hidden or minimised.
 	DesktopChanged EventKind = "desktop-changed"
 	// BenchMoved: Bench's window moved, resized, or changed screen. The mac
 	// implementation throttles these to one per frame.
@@ -393,8 +394,8 @@ const (
 
 	// WindowDragged: while TrackDrags is on, the user is dragging a window
 	// by its title bar: another app's (Window, with only its ID, PID, and
-	// frame now: not whether it's in full screen or minimised), or one
-	// of Bench's own popped-out windows, a web page's or a terminal's
+	// frame now: not whether it's in full screen or minimised), or one of
+	// Bench's own popped-out windows, a web page's or a terminal's
 	// (ItemID, with its frame in Window.Frame). Start is the window's
 	// frame as the drag began, and Pointer where the pointer is. It's sent
 	// as the pointer moves, and a few times a second while it rests, for

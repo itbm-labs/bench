@@ -12,8 +12,8 @@ import (
 // FakeWebView is what the Fake knows about a web view.
 type FakeWebView struct {
 	ID        string
-	View      WebView     // From the latest ShowWebView.
-	Frame     layout.Rect // From the latest ShowWebView, in content coordinates.
+	View      WebView     // From the latest ShowWebView or LoadWebView.
+	Frame     layout.Rect // From the same call, in content coordinates.
 	Visible   bool
 	PoppedOut bool
 	Title     string // From PopOutWebView.

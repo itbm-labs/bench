@@ -657,6 +657,21 @@ func TestCoveringWindowBackOverBenchGoesAgain(t *testing.T) {
 	}
 }
 
+// A move whose frame the window's app didn't answer for leaves where Bench
+// last saw the window: it still covers Bench.
+func TestCoveringWindowMovedWithoutItsFrame(t *testing.T) {
+	h := newHarness(t, setup{world: twoFinderWindows})
+	downloads := h.windowID(finderID, "Downloads")
+	want := h.e.unmanaged[downloads].Frame
+	w := h.e.unmanaged[downloads]
+	w.Frame = layout.Rect{}
+	h.p.EmitEvent(platform.Event{Kind: platform.WindowMoved, Window: w})
+	h.drain()
+	if got := h.e.unmanaged[downloads].Frame; got != want {
+		t.Errorf("Downloads' frame is %v, want %v as before", got, want)
+	}
+}
+
 // As the screens settle after the Mac wakes, a parked window that macOS
 // has put back on screen goes again, as other tabs' windows do, while its
 // app stays in the background.

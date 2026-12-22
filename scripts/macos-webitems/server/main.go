@@ -223,7 +223,7 @@ a.whole { position: fixed; inset: 0; display: flex; align-items: center; justify
 // top.location just after the user clicks in it; (b) a clicked link to a
 // page on the item's site that sends the user to the other site with
 // location.replace; (c) an alert whose text is one character with 2,000,000
-// combining marks, after 2,000 others; and (d) a page that brings up an
+// combining marks, after 1,999 others; and (d) a page that brings up an
 // alert, then reloads itself, again and again. The pages' scripts report
 // what they did with beacons, which the log shows.
 var pages = map[string]string{

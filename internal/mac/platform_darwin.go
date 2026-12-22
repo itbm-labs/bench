@@ -165,11 +165,7 @@ func (p *Platform) PlaceWindow(nsWindow unsafe.Pointer, x, y, width, height int,
 	if nsWindow == nil || width <= 0 || height <= 0 {
 		return
 	}
-	f := 0
-	if fill {
-		f = 1
-	}
-	C.benchPlaceWindow(nsWindow, C.int(x), C.int(y), C.int(width), C.int(height), C.int(f))
+	C.benchPlaceWindow(nsWindow, C.int(x), C.int(y), C.int(width), C.int(height), cBool(fill))
 }
 
 // AttachScreenWindow makes one of Bench's windows, Wails'
@@ -805,13 +801,9 @@ func (p *Platform) KeepWebViewRunning(id string, on bool) {
 	if !p.hasWebView(id) {
 		return
 	}
-	keep := 0
-	if on {
-		keep = 1
-	}
 	cid := C.CString(id)
 	defer C.free(unsafe.Pointer(cid))
-	C.benchWebKeepRunning(cid, C.int(keep))
+	C.benchWebKeepRunning(cid, cBool(on))
 }
 
 // HideWebView hides a web view, keeping it loaded.

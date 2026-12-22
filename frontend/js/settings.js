@@ -12,7 +12,7 @@
 // (PreviewSettings), until Save or the dialog closes. Closing it with
 // changes that aren't saved asks first (discard.js).
 
-import { act, actLatest, closeOverlay, isDemo, openerKey, store, toast, update } from './state.js';
+import { act, actLatest, closeOverlay, isDemo, showOverlay, store, toast, update } from './state.js';
 import { esc, keysOf, radioState, unsavedNote } from './util.js';
 import { GRIP } from './dialogs.js';
 import { launchersDraft, launchersOut, renderLauncherSettings, sameLaunchers } from './launchers.js';
@@ -170,12 +170,7 @@ export function openSettings(section = '') {
   const s = view.settings || {};
   const shown = isSection(section) ? section : rememberedSection();
   if (isSection(section)) rememberSection(section);
-  if (!ui.overlay) ui.opener = openerKey();
-  ui.menu = null;
-  ui.paneLater = null;
-  ui.add = null;
-  ui.editor = null;
-  ui.overlay = 'settings';
+  showOverlay('settings');
   ui.settings = {
     compactBelow: String(s.compactBelow ?? ''),
     fontSize: String(s.terminalFontSize ?? DEFAULT_FONT_SIZE),
@@ -284,41 +279,15 @@ export function setChoice(name, value) {
   update();
 }
 
-// setThreshold changes the draft's threshold for small screens. The field
-// keeps what's typed in it without a redraw: redrawing the dialog would
-// replace the field being typed in, and a number field's caret can't be
-// put back. Only the marks of the sections changed follow it (markChanged).
-export function setThreshold(value) {
+// setSettingsNumber changes the draft's value for a number field, by the
+// field's id. The field keeps what's typed in it without a redraw:
+// redrawing the dialog would replace the field being typed in, and a number
+// field's caret can't be put back. Only the marks of the sections changed
+// follow it (markChanged).
+export function setSettingsNumber(id, value) {
   const d = store.ui.settings;
   if (!d) return;
-  d.compactBelow = value;
-  markChanged();
-}
-
-// setFontSize changes the draft's text size for terminals, without a
-// redraw, as setThreshold does.
-export function setFontSize(value) {
-  const d = store.ui.settings;
-  if (!d) return;
-  d.fontSize = value;
-  markChanged();
-}
-
-// setDropdownHeight changes the draft's height for the drop-down terminal,
-// in percent of the screen, without a redraw, as setThreshold does.
-export function setDropdownHeight(value) {
-  const d = store.ui.settings;
-  if (!d) return;
-  d.dropHeight = value;
-  markChanged();
-}
-
-// setLaunchWait changes how long the draft waits for apps to open, in
-// seconds, without a redraw, as setThreshold does.
-export function setLaunchWait(value) {
-  const d = store.ui.settings;
-  if (!d) return;
-  d.launchWait = value;
+  d[NUMBER_FIELDS[id]] = value;
   markChanged();
 }
 
@@ -359,7 +328,7 @@ export function isSettingsNumber(id) {
 // fillSettings puts the number fields' values, such as the threshold for
 // small screens, into a newly drawn Settings dialog, which leaves them out
 // of its HTML so that typing them doesn't redraw the dialog
-// (setThreshold).
+// (setSettingsNumber).
 export function fillSettings(ui) {
   const d = ui.settings;
   if (ui.overlay !== 'settings' || !d) return;
@@ -684,13 +653,6 @@ function densityHelp(view, density) {
   return view.demo || uses === opened ? help : help + ' The title bar changes height when Bench next opens.';
 }
 
-// TOGGLE_HELP is the line of help under some of the Windows group's tick
-// boxes.
-const TOGGLE_HELP = {
-  hideOtherApps: 'When you switch tabs, apps with no windows in a tab hide too, as Hide Others does.',
-  dragToAdd: 'Drag a window by its title bar over a pane, and hold it there a moment: a guide shows where it will go. Drop it in the middle to add it to the pane, or at an edge to give it a new pane there. Windows that a rule floats are left alone.',
-};
-
 // ALLOW_SCRIPTS_HELP is the help under Settings ▸ Advanced's Allow scripts
 // to control Bench. It says all that bench list --json shows, notifications
 // too. bench:// links don't need it: they can only switch tabs, as a click
@@ -705,6 +667,21 @@ const ALLOW_SCRIPTS_HELP = 'The bench command, in Bench.app, can then switch tab
 const AGENT_STATUS_HELP = 'Agents such as Claude Code and Codex get a mark on their sub-tab while they work, when they need you, and when they finish. Off, Bench doesn\'t answer their status check.';
 const AGENT_WORDS_HELP = 'Such as “approve Bash: npm test”. Off, a notification says only what the agent needs, such as “Needs your permission”. Bench\'s own marks always show the words.';
 
+// oneOf returns value if it's one of choices' ids, or else fallback.
+function oneOf(choices, value, fallback) {
+  return choices.some((c) => c.id === value) ? value : fallback;
+}
+
+// numberField returns the HTML of one of the dialog's number fields: its
+// label, the field, without its value (fillSettings), its unit, and a line
+// of help. after says that it comes after the section's tick boxes.
+function numberField(id, label, unit, [min, max, step], help, after = false) {
+  return '<label class="settings-label' + (after ? ' settings-after' : '') + '" for="' + id + '">' + esc(label) + '</label>'
+    + '<div class="settings-field"><input class="number-input" id="' + id + '" data-key="' + id + '" type="number" min="' + min + '" max="' + max + '"'
+    + ' step="' + step + '" aria-describedby="' + id + '-help"><span>' + esc(unit) + '</span></div>'
+    + '<p class="settings-help" id="' + id + '-help">' + esc(help) + '</p>';
+}
+
 // sectionBody returns the HTML of a section of the Settings dialog: its
 // tick boxes, choices, and fields.
 function sectionBody(view, d, id) {
@@ -714,31 +691,34 @@ function sectionBody(view, d, id) {
     + (on ? ' checked' : '') + (describedBy ? ' aria-describedby="' + describedBy + '"' : '') + '>'
     + '<span>' + esc(label) + '</span></label>'
     + (name === 'livePreviews' && recording ? recordingNote(view) : '');
+  // helped is a tick box with a line of help under it, whose id is the
+  // row's describedBy, and more after that.
+  const helped = (row, text, more = '') => '<div>' + toggle(row)
+    + '<p class="settings-help toggle-help" id="' + row[3] + '">' + esc(text) + '</p>' + more + '</div>';
   switch (id) {
     case 'general': {
-      const menuBar = MENU_BAR.some((c) => c.id === d.settings.menuBar) ? d.settings.menuBar : 'name';
-      const interval = UPDATE_INTERVAL.some((c) => c.id === d.settings.updateInterval) ? d.settings.updateInterval : 'daily';
+      const menuBar = oneOf(MENU_BAR, d.settings.menuBar, 'name');
+      const interval = oneOf(UPDATE_INTERVAL, d.settings.updateInterval, 'daily');
       const updates = Boolean(d.settings.checkForUpdates);
       return '<div class="toggles"><div>'
         + toggle(['openAtLogin', 'Open Bench at login', d.openAtLogin, view.loginApproval ? 'login-approval-note' : '']) + loginNote(view) + '</div>'
         + toggle(['fillScreen', 'Open Bench filling the screen', Boolean(d.settings.fillScreen)])
-        + toggle(['showOnTabShortcut', 'Bring back a hidden Bench with tab shortcuts', Boolean(d.settings.showOnTabShortcut)]) + '<div>'
-        + toggle(['unreadCounts', 'Show unread counts on tabs and sub-tabs', d.settings.unreadCounts !== false, 'unread-help'])
-        + '<p class="settings-help toggle-help" id="unread-help">' + esc('Bench reads the badges on apps\' Dock icons, with Accessibility permission, and the counts at the start of web pages\' titles, such as (3). A badge without a number shows as a dot.') + '</p></div><div>'
-        + toggle(['checkForUpdates', 'Check for new versions automatically', updates, 'updates-help'])
-        + '<p class="settings-help toggle-help" id="updates-help">' + esc(updatesHelp(view)) + '</p>'
-        + '<div class="toggle-choice">' + choice('updateInterval', 'How often', UPDATE_INTERVAL, interval, intervalHelp(updates, interval), !updates) + '</div></div><div>'
-        + toggle(['confirmQuitBusyTerminals', 'Ask before quitting while a terminal is running something', Boolean(d.settings.confirmQuitBusyTerminals), 'confirm-quit-help'])
-        + '<p class="settings-help toggle-help" id="confirm-quit-help">' + esc('Also before closing a terminal that\'s running something, from its sub-tab, its own window, or Close tab. Quitting or closing ends what it runs.') + '</p></div><div>'
-        + toggle(['confirmClose', 'Ask before closing a tab\'s windows', Boolean(d.settings.confirmClose), 'confirm-close-help'])
-        + '<p class="settings-help toggle-help" id="confirm-close-help">' + esc('Close tab asks first when it would close two or more windows, pages, or terminals, or a terminal that\'s running something.') + '</p></div></div>'
+        + toggle(['showOnTabShortcut', 'Bring back a hidden Bench with tab shortcuts', Boolean(d.settings.showOnTabShortcut)])
+        + helped(['unreadCounts', 'Show unread counts on tabs and sub-tabs', d.settings.unreadCounts !== false, 'unread-help'],
+          'Bench reads the badges on apps\' Dock icons, with Accessibility permission, and the counts at the start of web pages\' titles, such as (3). A badge without a number shows as a dot.')
+        + helped(['checkForUpdates', 'Check for new versions automatically', updates, 'updates-help'], updatesHelp(view),
+          '<div class="toggle-choice">' + choice('updateInterval', 'How often', UPDATE_INTERVAL, interval, intervalHelp(updates, interval), !updates) + '</div>')
+        + helped(['confirmQuitBusyTerminals', 'Ask before quitting while a terminal is running something', Boolean(d.settings.confirmQuitBusyTerminals), 'confirm-quit-help'],
+          'Also before closing a terminal that\'s running something, from its sub-tab, its own window, or Close tab. Quitting or closing ends what it runs.')
+        + helped(['confirmClose', 'Ask before closing a tab\'s windows', Boolean(d.settings.confirmClose), 'confirm-close-help'],
+          'Close tab asks first when it would close two or more windows, pages, or terminals, or a terminal that\'s running something.') + '</div>'
         + choice('menuBar', 'Menu bar item', MENU_BAR, menuBar, menuBarHelp(view, menuBar, d.settings.unreadCounts !== false));
     }
     case 'appearance': {
-      const hints = TAB_HINTS.some((c) => c.id === d.settings.tabShortcutHints) ? d.settings.tabShortcutHints : 'auto';
-      const bars = SCROLL_BARS.some((c) => c.id === d.settings.scrollBars) ? d.settings.scrollBars : 'auto';
-      const density = DENSITY.some((c) => c.id === d.settings.density) ? d.settings.density : 'auto';
-      const appearance = APPEARANCE.some((c) => c.id === d.settings.appearance) ? d.settings.appearance : 'system';
+      const hints = oneOf(TAB_HINTS, d.settings.tabShortcutHints, 'auto');
+      const bars = oneOf(SCROLL_BARS, d.settings.scrollBars, 'auto');
+      const density = oneOf(DENSITY, d.settings.density, 'auto');
+      const appearance = oneOf(APPEARANCE, d.settings.appearance, 'system');
       const gap = Number(d.settings.gap);
       return '<p class="settings-help settings-lead" id="appearance-preview-help">'
         + esc('Bench shows the colours, density, and space between panes that you choose here immediately. Save keeps them. If you close Settings without saving, they go back.') + '</p>'
@@ -746,67 +726,54 @@ function sectionBody(view, d, id) {
         + choice('density', 'Density', DENSITY, density, densityHelp(view, density))
         + choice('gap', 'Space between panes', gapChoices(gap), String(gap),
           'Less space leaves more room for your apps, and narrower dividers to drag. Your windows move to fit when you save.')
-        + '<div class="toggles settings-toggles-after"><div>'
-        + toggle(['showStatusBar', 'Show status bar', d.settings.showStatusBar !== false, 'status-bar-help'])
-        + '<p class="settings-help toggle-help" id="status-bar-help">' + esc('Without it, the panes are taller, and notices, windows that need attention, and messages show in the title bar.') + '</p></div><div>'
-        + toggle(['paneHeaders', 'Hide the sub-tab row when a pane holds one app window', d.settings.paneHeaders === 'auto', 'pane-headers-help'])
-        + '<p class="settings-help toggle-help" id="pane-headers-help">' + esc('The app\'s own title bar takes the row\'s place. The row comes back when the pane gets another window, or the window needs attention. Jump to… can add to the pane, or show its window side by side.') + '</p></div></div>'
+        + '<div class="toggles settings-toggles-after">'
+        + helped(['showStatusBar', 'Show status bar', d.settings.showStatusBar !== false, 'status-bar-help'],
+          'Without it, the panes are taller, and notices, windows that need attention, and messages show in the title bar.')
+        + helped(['paneHeaders', 'Hide the sub-tab row when a pane holds one app window', d.settings.paneHeaders === 'auto', 'pane-headers-help'],
+          'The app\'s own title bar takes the row\'s place. The row comes back when the pane gets another window, or the window needs attention. Jump to… can add to the pane, or show its window side by side.') + '</div>'
         + choice('tabShortcutHints', 'Show shortcuts on tabs', TAB_HINTS, hints, tabHintsHelp(view, hints))
         + choice('scrollBars', 'Show scroll bars', SCROLL_BARS, bars, scrollBarsHelp(view, bars));
     }
     case 'windows': {
-      const windows = [
-        ['openMissingApps', 'Open apps that aren\'t running', Boolean(d.settings.openMissingApps)],
-        ['hideOtherTabs', 'Hide windows that belong to other tabs', Boolean(d.settings.hideOtherTabs)],
-        ['hideOtherApps', 'Also hide apps that aren\'t in any tab', Boolean(d.settings.hideOtherApps), 'hide-other-apps-help'],
-        ['livePreviews', 'Show live previews of windows (needs Screen Recording)', Boolean(d.settings.livePreviews), recording ? 'recording-note' : ''],
-        ['dragToAdd', 'Drag windows onto Bench to add them', d.settings.dragToAdd !== false, 'drag-to-add-help'],
-      ].map((t) => (TOGGLE_HELP[t[0]]
-        ? '<div>' + toggle(t) + '<p class="settings-help toggle-help" id="' + t[3] + '">' + esc(TOGGLE_HELP[t[0]]) + '</p></div>'
-        : toggle(t))).join('');
-      const newWindows = NEW_WINDOWS.some((c) => c.id === d.settings.newWindows) ? d.settings.newWindows : 'app-pane';
-      const follow = FOLLOW_FOCUS.some((c) => c.id === d.settings.followFocus) ? d.settings.followFocus : 'switch-tab';
+      const newWindows = oneOf(NEW_WINDOWS, d.settings.newWindows, 'app-pane');
+      const follow = oneOf(FOLLOW_FOCUS, d.settings.followFocus, 'switch-tab');
       const covering = d.settings.coveringWindows === 'leave' ? 'leave' : 'hide';
-      return '<div class="toggles">' + windows + '</div>'
+      return '<div class="toggles">'
+        + toggle(['openMissingApps', 'Open apps that aren\'t running', Boolean(d.settings.openMissingApps)])
+        + toggle(['hideOtherTabs', 'Hide windows that belong to other tabs', Boolean(d.settings.hideOtherTabs)])
+        + helped(['hideOtherApps', 'Also hide apps that aren\'t in any tab', Boolean(d.settings.hideOtherApps), 'hide-other-apps-help'],
+          'When you switch tabs, apps with no windows in a tab hide too, as Hide Others does.')
+        + toggle(['livePreviews', 'Show live previews of windows (needs Screen Recording)', Boolean(d.settings.livePreviews), recording ? 'recording-note' : ''])
+        + helped(['dragToAdd', 'Drag windows onto Bench to add them', d.settings.dragToAdd !== false, 'drag-to-add-help'],
+          'Drag a window by its title bar over a pane, and hold it there a moment: a guide shows where it will go. Drop it in the middle to add it to the pane, or at an edge to give it a new pane there. Windows that a rule floats are left alone.') + '</div>'
         + choice('newWindows', 'New windows go to', NEW_WINDOWS, newWindows, newWindowsHelp(newWindows))
         + choice('followFocus', 'When another tab\'s window comes forward', FOLLOW_FOCUS, follow, followFocusHelp(follow))
         + choice('coveringWindows', 'When Bench comes forward', COVERING_WINDOWS, covering, coveringHelp(covering));
     }
     case 'keyboard': return renderKeyboardSettings(view, d);
     case 'screens':
-      return '<label class="settings-label" for="compact-below">Compact layout when Bench is narrower than</label>'
-        + '<div class="settings-field"><input class="number-input" id="compact-below" data-key="compact-below" type="number" min="800" max="4000" step="10" aria-describedby="compact-below-help">'
-        + '<span>points</span></div>'
-        + '<p class="settings-help" id="compact-below-help">' + esc('Bench compares this with the width of its own window, so a window in half the screen counts as small. In a narrower window, Auto chooses the compact layout, where each tab follows its own small-screen setting.') + '</p>';
+      return numberField('compact-below', 'Compact layout when Bench is narrower than', 'points', [800, 4000, 10],
+        'Bench compares this with the width of its own window, so a window in half the screen counts as small. In a narrower window, Auto chooses the compact layout, where each tab follows its own small-screen setting.');
     case 'terminals':
-      return '<label class="settings-label" for="terminal-font-size">Text size</label>'
-        + '<div class="settings-field"><input class="number-input" id="terminal-font-size" data-key="terminal-font-size" type="number" min="9" max="24" step="0.5" aria-describedby="terminal-font-size-help">'
-        + '<span>points</span></div>'
-        + '<p class="settings-help" id="terminal-font-size-help">' + esc('From 9 to 24, for every terminal. While a terminal has the keyboard, ⌘+ and ⌘− make its text bigger or smaller for now, and ⌘0 puts it back to this size.') + '</p>'
-        + '<div class="toggles settings-toggles-after"><div>'
-        + toggle(['terminalOptionAsMeta', 'Use Option as Meta key', Boolean(d.settings.terminalOptionAsMeta), 'option-meta-help'])
-        + '<p class="settings-help toggle-help" id="option-meta-help">' + esc('Option works as Meta, as with Terminal\'s setting of the same name: Option-B and Option-F move by words in the shell. Option then no longer types its own characters, such as # or € on some keyboards.') + '</p></div><div>'
-        + toggle(['notifyTerminals', 'Notify me when a terminal in another tab needs attention', d.settings.notifyTerminals !== false, 'notify-terminals-help'])
-        + '<p class="settings-help toggle-help" id="notify-terminals-help">' + esc('When a terminal you can\'t see rings its bell, asks for a notification, as Claude Code and Codex can, or finishes its command. Its sub-tab and tab get a bell either way, until you look at it.') + '</p></div><div>'
-        + toggle(['agentStatus', 'Show the status that agents report', d.settings.agentStatus !== false, 'agent-status-help'])
-        + '<p class="settings-help toggle-help" id="agent-status-help">' + esc(AGENT_STATUS_HELP) + '</p></div><div>'
-        + toggle(['agentWords', 'Show what the agent says in notifications', d.settings.agentWords !== false, 'agent-words-help'])
-        + '<p class="settings-help toggle-help" id="agent-words-help">' + esc(AGENT_WORDS_HELP) + '</p></div><div>'
-        + toggle(['keepTerminalOutput', 'Keep terminal output between launches', d.settings.keepTerminalOutput !== false, 'keep-output-help'])
-        + '<p class="settings-help toggle-help" id="keep-output-help">' + esc('Each terminal shows what it last showed when Bench next opens, with its programs\' colours and the rest in grey. Bench keeps it in its support folder, where only you can read it, until you close the terminal. Output can hold secrets, such as passwords and keys: turning this off removes what Bench kept.') + '</p></div></div>'
-        + '<label class="settings-label settings-after" for="dropdown-height">Drop-down height</label>'
-        + '<div class="settings-field"><input class="number-input" id="dropdown-height" data-key="dropdown-height" type="number" min="20" max="90" step="1" aria-describedby="dropdown-height-help">'
-        + '<span>percent of the screen</span></div>'
-        + '<p class="settings-help" id="dropdown-height-help">' + esc('From 20 to 90. The drop-down terminal slides down this far from the top of the screen, over any app. Make a terminal the drop-down with Use as Drop-down in its ⋯ menu, and set its shortcut in Keyboard.') + '</p>';
+      return numberField('terminal-font-size', 'Text size', 'points', [9, 24, 0.5],
+        'From 9 to 24, for every terminal. While a terminal has the keyboard, ⌘+ and ⌘− make its text bigger or smaller for now, and ⌘0 puts it back to this size.')
+        + '<div class="toggles settings-toggles-after">'
+        + helped(['terminalOptionAsMeta', 'Use Option as Meta key', Boolean(d.settings.terminalOptionAsMeta), 'option-meta-help'],
+          'Option works as Meta, as with Terminal\'s setting of the same name: Option-B and Option-F move by words in the shell. Option then no longer types its own characters, such as # or € on some keyboards.')
+        + helped(['notifyTerminals', 'Notify me when a terminal in another tab needs attention', d.settings.notifyTerminals !== false, 'notify-terminals-help'],
+          'When a terminal you can\'t see rings its bell, asks for a notification, as Claude Code and Codex can, or finishes its command. Its sub-tab and tab get a bell either way, until you look at it.')
+        + helped(['agentStatus', 'Show the status that agents report', d.settings.agentStatus !== false, 'agent-status-help'], AGENT_STATUS_HELP)
+        + helped(['agentWords', 'Show what the agent says in notifications', d.settings.agentWords !== false, 'agent-words-help'], AGENT_WORDS_HELP)
+        + helped(['keepTerminalOutput', 'Keep terminal output between launches', d.settings.keepTerminalOutput !== false, 'keep-output-help'],
+          'Each terminal shows what it last showed when Bench next opens, with its programs\' colours and the rest in grey. Bench keeps it in its support folder, where only you can read it, until you close the terminal. Output can hold secrets, such as passwords and keys: turning this off removes what Bench kept.') + '</div>'
+        + numberField('dropdown-height', 'Drop-down height', 'percent of the screen', [20, 90, 1],
+          'From 20 to 90. The drop-down terminal slides down this far from the top of the screen, over any app. Make a terminal the drop-down with Use as Drop-down in its ⋯ menu, and set its shortcut in Keyboard.', true);
     case 'launchers': return renderLauncherSettings(d);
     case 'advanced':
-      return '<label class="settings-label" for="launch-wait">Wait for apps to open</label>'
-        + '<div class="settings-field"><input class="number-input" id="launch-wait" data-key="launch-wait" type="number" min="1" max="600" step="1" aria-describedby="launch-wait-help">'
-        + '<span>seconds</span></div>'
-        + '<p class="settings-help" id="launch-wait-help">' + esc('How long Bench waits for apps to open their windows, when you switch tabs and when you add an app. A slow app may need longer.') + '</p>'
-        + '<div class="toggles settings-toggles-after"><div>'
-        + toggle(['allowScripts', 'Allow scripts to control Bench', Boolean(d.settings.allowScripts), 'allow-scripts-help'])
-        + '<p class="settings-help toggle-help" id="allow-scripts-help">' + esc(ALLOW_SCRIPTS_HELP) + '</p></div></div>';
+      return numberField('launch-wait', 'Wait for apps to open', 'seconds', [1, 600, 1],
+        'How long Bench waits for apps to open their windows, when you switch tabs and when you add an app. A slow app may need longer.')
+        + '<div class="toggles settings-toggles-after">'
+        + helped(['allowScripts', 'Allow scripts to control Bench', Boolean(d.settings.allowScripts), 'allow-scripts-help'], ALLOW_SCRIPTS_HELP) + '</div>';
     default: return '';
   }
 }

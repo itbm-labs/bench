@@ -45,8 +45,8 @@ func Parse(data []byte) (cfg *Config, problems []Problem, err error) {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(c); err != nil {
 		loc := newLocator(data)
-		var strict *toml.StrictMissingError
-		if !errors.As(err, &strict) {
+		strict, ok := errors.AsType[*toml.StrictMissingError](err)
+		if !ok {
 			return nil, []Problem{loc.decodeProblem(err)}, nil
 		}
 		for i := range strict.Errors {
@@ -141,9 +141,11 @@ func offClashingNewDefaults(c *Config, raw map[string]any) {
 		}
 		_, errs := shortcuts.Bindings(c.Shortcuts)
 		for _, err := range errs {
-			var field *shortcuts.FieldError
-			var taken *shortcuts.TakenError
-			if errors.As(err, &field) && field.Field == "shortcuts."+f.name && errors.As(err, &taken) {
+			field, ok := errors.AsType[*shortcuts.FieldError](err)
+			if !ok || field.Field != "shortcuts."+f.name {
+				continue
+			}
+			if _, taken := errors.AsType[*shortcuts.TakenError](err); taken {
 				*f.ptr(&c.Shortcuts) = ""
 				break
 			}
@@ -196,8 +198,8 @@ func lookupFold(m map[string]any, key string) any {
 
 // syntaxProblem turns an error from reading a file as TOML into a problem.
 func (l *locator) syntaxProblem(err error) Problem {
-	var de *toml.DecodeError
-	if !errors.As(err, &de) {
+	de, ok := errors.AsType[*toml.DecodeError](err)
+	if !ok {
 		return Problem{Message: plainMessage(err)}
 	}
 	line, col := de.Position()

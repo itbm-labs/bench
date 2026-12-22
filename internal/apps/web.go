@@ -105,7 +105,7 @@ var secondLevels = map[string]bool{
 // such as localhost is returned as it is, and an address without a host
 // gives "Web page".
 func WebName(address string) string {
-	host := hostOf(address)
+	host := hostOf(parseAddress(address))
 	if host == "" {
 		return webPage
 	}
@@ -133,20 +133,24 @@ func WebName(address string) string {
 	return siteName(main)
 }
 
-// hostOf returns an address's host in lower case, without a port or a final
-// dot, or "" if it has none.
-func hostOf(address string) string {
+// parseAddress parses an address as Bench reads one: without spaces around
+// it, and as https if it has no scheme. An empty address, or one that
+// doesn't parse, gives an empty URL, which has no host.
+func parseAddress(address string) *url.URL {
 	address = strings.TrimSpace(address)
-	if address == "" {
-		return ""
-	}
-	if !HasScheme(address) {
+	if address != "" && !HasScheme(address) {
 		address = "https://" + address
 	}
 	u, err := url.Parse(address)
 	if err != nil {
-		return ""
+		return &url.URL{}
 	}
+	return u
+}
+
+// hostOf returns an address's host in lower case, without a port or a final
+// dot, or "" if it has none.
+func hostOf(u *url.URL) string {
 	return strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
 }
 
@@ -165,18 +169,8 @@ func SameWebHost(a, b string) bool {
 // case, without a leading "www." or a final dot, with its port if that isn't
 // the scheme's default, or "" if it has none.
 func webHost(address string) string {
-	address = strings.TrimSpace(address)
-	if address == "" {
-		return ""
-	}
-	if !HasScheme(address) {
-		address = "https://" + address
-	}
-	u, err := url.Parse(address)
-	if err != nil {
-		return ""
-	}
-	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	u := parseAddress(address)
+	host := hostOf(u)
 	if rest, ok := strings.CutPrefix(host, "www."); ok && rest != "" {
 		host = rest
 	}

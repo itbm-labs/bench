@@ -94,8 +94,8 @@ type Binding struct {
 	// Action is what the shortcut does: one of the Action constants.
 	Action string
 	// Arg is the action's argument: a tab number ("1" to "9") for
-	// ActionTab and ActionSendToTab, a direction ("left", "right", "up", or "down") for
-	// ActionFocusPane and ActionMoveWindow, and "" otherwise.
+	// ActionTab and ActionSendToTab, a direction ("left", "right", "up", or
+	// "down") for ActionFocusPane and ActionMoveWindow, and "" otherwise.
 	Arg string
 	// Field is the config field the binding comes from, such as
 	// "shortcuts.tab_modifiers", for messages about it.

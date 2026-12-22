@@ -19,7 +19,7 @@ import { isLauncherField, isTerminalField, submitTerminal } from './launchers.js
 import { recordKey, recordKeyUp } from './keyboard-settings.js';
 import { rovingKeys } from './roving.js';
 import { afterAsking, dismissOverlay, keepEditing } from './discard.js';
-import { itemOf, keysOf, realPaneOf, splitShortcut } from './util.js';
+import { composing, itemOf, keysOf, realPaneOf, splitShortcut } from './util.js';
 import { holdRow, holdShown, overviewKeys, toggleOverview } from './overview.js';
 import * as terminals from './terminals.js';
 
@@ -407,14 +407,6 @@ function trapTab(e) {
     e.preventDefault();
     first.focus();
   }
-}
-
-// composing reports whether a key event belongs to an input method's
-// composition: while text is being composed, and, in WebKit, for the
-// Return or Escape that ends it, which comes after compositionend with
-// keyCode 229.
-function composing(e) {
-  return e.isComposing || e.keyCode === 229;
 }
 
 function overlayKeys(e) {

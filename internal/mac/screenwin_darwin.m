@@ -20,6 +20,14 @@
 @property (nonatomic, strong) NSView *container;
 @property (nonatomic) BOOL raised;
 @property (nonatomic, strong) id closeToken;
+// The keyboard focus around raised mode, as the main window keeps it (see
+// gRestoreFocus): the web view that had the focus when the window was
+// raised, and then, if it's still hidden when the window is lowered, the
+// web view that gets the focus as it's shown, and since when. Go asks again
+// itself for a web view that it wanted focused while the window was raised.
+@property (nonatomic, weak) NSView *restoreFocus;
+@property (nonatomic, weak) NSView *shownFocus;
+@property (nonatomic) CFAbsoluteTime shownFocusSince;
 @end
 
 @implementation BenchScreenWindow
@@ -58,6 +66,22 @@ NSString *benchScreenWindowKey(NSWindow *window) {
 	return nil;
 }
 
+// benchScreenWindowOf returns the display's window that a view is in, or nil.
+static BenchScreenWindow *benchScreenWindowOf(NSView *view) {
+	NSString *key = benchScreenWindowKey(view.window);
+	return key != nil ? benchScreenWindows()[key] : nil;
+}
+
+BOOL benchScreenWindowHere(void) {
+	for (BenchScreenWindow *sw in [benchScreenWindows() allValues]) {
+		NSWindow *window = sw.window;
+		if (window != nil && window.isVisible && window.isOnActiveSpace) {
+			return YES;
+		}
+	}
+	return NO;
+}
+
 // benchScreenLevel is the level for a display's window: above the docked
 // windows while it's raised, Bench is the active app, and it has the
 // keyboard, and otherwise just below normal windows.
@@ -73,6 +97,93 @@ void benchUpdateScreenLevels(void) {
 		}
 	}
 }
+
+#pragma mark - Keyboard focus
+
+// benchScreenFocusedIn reports whether the keyboard focus in a display's
+// window is in view (view itself or a view inside it).
+static BOOL benchScreenFocusedIn(BenchScreenWindow *sw, NSView *view) {
+	NSResponder *responder = sw.window.firstResponder;
+	return view != nil && [responder isKindOfClass:[NSView class]] && [(NSView *)responder isDescendantOf:view];
+}
+
+// benchScreenUIHasFocus reports whether the UI's web view, or nothing, has
+// the keyboard focus in a display's window.
+static BOOL benchScreenUIHasFocus(BenchScreenWindow *sw) {
+	NSWindow *window = sw.window;
+	NSResponder *responder = window.firstResponder;
+	return responder == nil || responder == window || benchScreenFocusedIn(sw, benchFindUIWebView(window));
+}
+
+// benchScreenRaiseFocus gives the UI the keyboard focus as a display's
+// window is raised, for the menu or dialog that's opening. A web view that
+// had it gets it back when the window is lowered (benchScreenLowerFocus).
+static void benchScreenRaiseFocus(BenchScreenWindow *sw) {
+	NSWindow *window = sw.window;
+	sw.restoreFocus = nil;
+	sw.shownFocus = nil;
+	if (benchScreenFocusedIn(sw, sw.container)) {
+		NSView *view = (NSView *)window.firstResponder;
+		while (view.superview != nil && view.superview != sw.container) {
+			view = view.superview;
+		}
+		sw.restoreFocus = view;
+	}
+	WKWebView *ui = benchFindUIWebView(window);
+	if (ui != nil) {
+		[window makeFirstResponder:ui];
+	}
+}
+
+// benchScreenLowerFocus gives the keyboard focus, as a display's window is
+// lowered, back to the web view that had it before, if the UI still has it.
+// A web view that's still hidden gets it when it's shown.
+static void benchScreenLowerFocus(BenchScreenWindow *sw) {
+	NSView *target = sw.restoreFocus;
+	sw.restoreFocus = nil;
+	if (target == nil || target.window != sw.window || !benchScreenUIHasFocus(sw)) {
+		return;
+	}
+	if (target.hiddenOrHasHiddenAncestor) {
+		sw.shownFocus = target;
+		sw.shownFocusSince = CFAbsoluteTimeGetCurrent();
+		return;
+	}
+	[sw.window makeFirstResponder:target];
+}
+
+void benchScreenFocusShownView(NSView *view) {
+	BenchScreenWindow *sw = benchScreenWindowOf(view);
+	if (sw == nil || sw.shownFocus != view || sw.raised) {
+		return;
+	}
+	sw.shownFocus = nil;
+	if (benchShownFocusStands(sw.shownFocusSince) && benchScreenUIHasFocus(sw)) {
+		[sw.window makeFirstResponder:view];
+	}
+}
+
+void benchScreenYieldFocusFrom(NSView *view) {
+	BenchScreenWindow *sw = benchScreenWindowOf(view);
+	if (sw == nil) {
+		return;
+	}
+	if (sw.shownFocus == view) {
+		sw.shownFocus = nil; // It isn't to be shown after all.
+	}
+	WKWebView *ui = benchFindUIWebView(sw.window);
+	if (ui != nil && benchScreenFocusedIn(sw, view)) {
+		[sw.window makeFirstResponder:ui];
+	}
+}
+
+void benchScreenForgetFocus(void) {
+	for (BenchScreenWindow *sw in [benchScreenWindows() allValues]) {
+		sw.shownFocus = nil;
+	}
+}
+
+#pragma mark - Attaching and raising
 
 // benchScreenFrame returns a frame in global coordinates (top-left origin,
 // y down, from the primary screen's top left) in AppKit's screen
@@ -179,21 +290,18 @@ void benchSetScreenWindowRaised(const char *key, int raised) {
 		if (sw == nil || sw.window == nil) {
 			return;
 		}
+		BOOL was = sw.raised;
 		sw.raised = up;
+		if (up && !was) {
+			benchScreenRaiseFocus(sw);
+		}
 		// Hiding the container hides every web view and keeps each one's
 		// own hidden state, so lowering again shows just the ones that
 		// showed.
-		NSWindow *window = sw.window;
-		if (up) {
-			// The menu or dialog that's opening needs the keys.
-			WKWebView *ui = benchFindUIWebView(window);
-			if (ui != nil) {
-				[window makeFirstResponder:ui];
-			}
-		}
 		sw.container.hidden = up;
-		window.level = benchScreenLevel(sw);
-		if (!up) {
+		sw.window.level = benchScreenLevel(sw);
+		if (!up && was) {
+			benchScreenLowerFocus(sw);
 			benchWebShowWaitingDialogs();
 		}
 	});

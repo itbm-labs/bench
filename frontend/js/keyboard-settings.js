@@ -128,15 +128,8 @@ function shortcutsOf(field, value) {
   if (!value) return [];
   if (ADDED_KEYS[field]) return ADDED_KEYS[field].map((key) => value + '+' + key);
   if (field !== 'next_window') return [value];
-  const { mods, key } = splitDisplay(displayOf(value));
+  const { mods, key } = splitShortcut(displayOf(value));
   return [value, configOf(mods + '⇧', key)];
-}
-
-// splitDisplay splits a shortcut in display form into its modifiers and
-// its key.
-function splitDisplay(display) {
-  const mods = display.match(/^[⌃⌥⇧⌘]*/)[0];
-  return { mods, key: display.slice(mods.length) };
 }
 
 // clashOf says which other field already makes one of the shortcuts that

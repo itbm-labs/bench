@@ -1,15 +1,14 @@
 // Tab properties: a sheet for a tab's own name, place among the tabs,
-// colour, display, layout, and small-screen setting, or a new tab's, saved with
-// SaveTab. It opens from a tab's menu (right-click a tab), the jump
+// colour, display, layout, and small-screen setting, or a new tab's, saved
+// with SaveTab. It opens from a tab's menu (right-click a tab), the jump
 // palette, Tab ▸ Tab Properties…, and + for a new tab. A new tab can start
 // with an empty layout, or with windows that are open (fromwindows.js),
-// which Tab ▸ New Tab from Open Windows…, the jump palette, and the
-// welcome guide choose.
-// The settings that apply to every tab are in the Settings dialog
-// (settings.js).
+// which Tab ▸ New Tab from Open Windows…, the jump palette, and the welcome
+// guide choose. The settings that apply to every tab are in the Settings
+// dialog (settings.js).
 
 import { WINDOW, call, errorText } from './bridge.js';
-import { act, closeOverlay, openerKey, store, toast, update } from './state.js';
+import { act, closeOverlay, showOverlay, store, toast, update } from './state.js';
 import { GRIP } from './dialogs.js';
 import {
   autoName, followTicks, loadWindowsPreview, newWindowsDraft, renderWindowsChoice, suggestFor, tickedWindows,
@@ -52,12 +51,7 @@ export function openEditor(index, opts = {}) {
   const view = store.view;
   const tab = index >= 0 ? view.tabs[index] : null;
   if (index >= 0 && !tab) return;
-  if (!ui.overlay) ui.opener = openerKey();
-  ui.menu = null;
-  ui.paneLater = null;
-  ui.add = null;
-  ui.settings = null;
-  ui.overlay = 'editor';
+  showOverlay('editor');
   ui.editor = {
     index,
     // tabName is the tab's name when the editor opened, to find it by.
@@ -247,9 +241,9 @@ function screenShown(view, d) {
 // screenText says where the draft's tab shows with the display chosen.
 function screenText(view, d) {
   const sc = (view.screens || []).find((x) => x.name === d.screen);
-  if (!sc) return 'This display isn\u2019t connected, so the tab is in Bench\u2019s main window until it\u2019s back.';
-  if (sc.main) return 'The tab shows in Bench\u2019s main window, wherever that is.';
-  return 'The tab shows in Bench\u2019s window on ' + sc.name + '. While that display isn\u2019t connected, it\u2019s in the main window.';
+  if (!sc) return 'This display isn\'t connected, so the tab is in Bench\'s main window until it\'s back.';
+  if (sc.main) return 'The tab shows in Bench\'s main window, wherever that is.';
+  return 'The tab shows in Bench\'s window on ' + sc.name + '. While that display isn\'t connected, it\'s in the main window.';
 }
 
 // screenHTML returns the choice of display: each connected display, the

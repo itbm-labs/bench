@@ -241,17 +241,10 @@ static void benchStartHeartbeat(void) {
 	gHeartbeat = timer;
 }
 
-// benchBenchHere reports whether Bench's window is on screen, on the
-// desktop (Space) the user is on, for a window to be dropped onto its
-// panes. Main thread only.
-static BOOL benchBenchHere(void) {
-	NSWindow *window = benchBenchWindow();
-	return window != nil && window.isVisible && window.isOnActiveSpace;
-}
-
-// benchDragPressed starts following a press, on the window it went to,
-// if Bench's window is here (benchBenchHere, which the main thread asked
-// at the press). Drag queue only.
+// benchDragPressed starts following a press, on the window it went to, if
+// one of Bench's windows is here for it to be dropped onto its panes
+// (benchBenchHere, which the main thread asked at the press). Drag queue
+// only.
 static void benchDragPressed(CGPoint pointer, BOOL here) {
 	benchEndDrag();
 	if (!here) {
@@ -475,8 +468,8 @@ static void benchTrackOnMain(void) {
 			CGEventRef cg = event.CGEvent;
 			CGPoint pointer = cg != NULL ? CGEventGetLocation(cg) : benchPointerNow();
 			NSEventType type = event.type;
-			// The monitor runs on the main thread, where Bench's window can
-			// be asked where it is.
+			// The monitor runs on the main thread, where Bench's windows can
+			// be asked where they are.
 			BOOL here = type == NSEventTypeLeftMouseDown && benchBenchHere();
 			dispatch_async(benchDragQueue(), ^{
 				if (benchStopped()) {

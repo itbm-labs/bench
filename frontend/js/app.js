@@ -8,7 +8,7 @@ import {
   act, closeMenu, closeOverlay, dropSwitch, isDemo, noteNotices, overlaySent, resendOverlay, runToastAction, setCommander, setRenderer,
   settleSwitch, showSwitch, store, toast, update, watchToast,
 } from './state.js';
-import { contentPoint, demoToolOn, focusedPaneID, inThisWindow, itemOf, sentence, shownInFocus, tabsOf } from './util.js';
+import { contentPoint, demoToolOn, focusedPaneID, inThisWindow, itemOf, sentence, shownInFocus, tabsOf, waitForFonts } from './util.js';
 import { focusTerminal, installRenderDeferral, measure, pressOutsideDropdown, render, syncSlim } from './render.js';
 import { installDrag } from './drag.js';
 import { installDialogs } from './dialogs.js';
@@ -30,7 +30,7 @@ import {
 } from './editor.js';
 import { tickApp, tickWindow, toggleOthers } from './fromwindows.js';
 import {
-  openSettings, resendPreview, saveSettings, setChoice, setDropdownHeight, setFontSize, setLaunchWait, setSetting, setThreshold, showKeyboardSettings, showSection,
+  isSettingsNumber, openSettings, resendPreview, saveSettings, setChoice, setSetting, setSettingsNumber, showKeyboardSettings, showSection,
 } from './settings.js';
 import { afterAsking, discardChanges, dismissOverlay, keepEditing, saveChanges } from './discard.js';
 import {
@@ -575,14 +575,8 @@ function onInput(e) {
     setName(t.value);
   } else if (t.id === 'rename-input') {
     setRenameValue(t.value);
-  } else if (t.id === 'compact-below') {
-    setThreshold(t.value);
-  } else if (t.id === 'terminal-font-size') {
-    setFontSize(t.value);
-  } else if (t.id === 'dropdown-height') {
-    setDropdownHeight(t.value);
-  } else if (t.id === 'launch-wait') {
-    setLaunchWait(t.value);
+  } else if (isSettingsNumber(t.id)) {
+    setSettingsNumber(t.id, t.value);
   } else if (isTerminalField(t.id)) {
     setTerminalField(t.id, t.value);
   } else if (isLauncherField(t.id)) {
@@ -766,19 +760,10 @@ function closeShown() {
   else toast('There\'s nothing to close in this pane.');
 }
 
-// loadFonts waits briefly for the UI fonts, so that terminals measure the
-// right font.
-function loadFonts() {
-  if (!document.fonts || !document.fonts.load) return Promise.resolve();
-  const fonts = Promise.all([
-    document.fonts.load('400 13px "IBM Plex Sans"'),
-    document.fonts.load('500 13px "IBM Plex Sans"'),
-    document.fonts.load('600 13px "IBM Plex Sans"'),
-    document.fonts.load('400 13px "IBM Plex Mono"'),
-    document.fonts.load('500 13px "IBM Plex Mono"'),
-  ]).catch(() => {});
-  return Promise.race([fonts, new Promise((r) => setTimeout(r, 1500))]);
-}
+// UI_FONTS are the fonts that the UI and its terminals use.
+const UI_FONTS = [
+  '400 13px "IBM Plex Sans"', '500 13px "IBM Plex Sans"', '600 13px "IBM Plex Sans"', '400 13px "IBM Plex Mono"', '500 13px "IBM Plex Mono"',
+];
 
 // ready asks Go for the View. Go sends bench:state after every change, so a
 // state that arrives while Ready is on its way is at least as new as Ready's
@@ -902,7 +887,7 @@ async function boot() {
     toast(errorText(err));
     return;
   }
-  await loadFonts();
+  await waitForFonts(...UI_FONTS);
   await ready();
   watchSize();
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"reflect"
 	"strings"
 	"sync"
@@ -108,6 +109,13 @@ func TestFetchData(t *testing.T) {
 	ctx := context.Background()
 	if got, err := Fetch(ctx, nil, "data:image/png;base64,"+base64.StdEncoding.EncodeToString(icon)); err != nil || string(got) != string(icon) {
 		t.Errorf("base64 data = %d bytes, %v; want the icon", len(got), err)
+	}
+	// As browsers do: percent-encoded base64, without its padding, with a
+	// line break in it.
+	loose := url.PathEscape(base64.RawStdEncoding.EncodeToString(icon))
+	loose = strings.ReplaceAll(loose, "+", "%2B")
+	if got, err := Fetch(ctx, nil, "data:image/png;BASE64,"+loose[:4]+"%0A"+loose[4:]); err != nil || string(got) != string(icon) {
+		t.Errorf("loose base64 data = %d bytes, %v; want the icon", len(got), err)
 	}
 	if got, err := Fetch(ctx, nil, "data:image/x-icon,%00%00%01%00"); err != nil || string(got) != "\x00\x00\x01\x00" {
 		t.Errorf("percent-encoded data = %q, %v", got, err)

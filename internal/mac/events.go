@@ -199,9 +199,9 @@ func (q *eventQueue) close() {
 // coalescible reports whether only the latest event of a kind matters, so
 // that older ones can be dropped when the queue is full. A Web item's
 // title, address, state, and icon are among them: a page can change its
-// title as often as it likes, and each state is the whole of it. So is a window
-// being dragged by its title bar, whose latest pointer is what counts, but
-// not its drop.
+// title as often as it likes, and each state is the whole of it. So is a
+// window being dragged by its title bar, whose latest pointer is what
+// counts, but not its drop.
 func coalescible(kind platform.EventKind) bool {
 	switch kind {
 	case platform.WindowMoved, platform.WindowResized, platform.BenchMoved,

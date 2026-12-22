@@ -325,7 +325,8 @@ func (e *Engine) onWindowMoved(ev platform.Event) {
 	id := ev.Window.ID
 	it := e.model.ItemByWindow(id)
 	if it == nil {
-		if w, ok := e.unmanaged[id]; ok {
+		// The frame is empty if the window's app didn't answer for it.
+		if w, ok := e.unmanaged[id]; ok && ev.Window.Frame.W > 0 && ev.Window.Frame.H > 0 {
 			w.Frame = ev.Window.Frame
 			e.unmanaged[id] = w
 		}

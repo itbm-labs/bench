@@ -32,19 +32,18 @@
 // what Go needs to read (screens, Bench's content frame) is cached as the
 // main thread changes it. Accessibility calls run on the calling goroutine,
 // or on a serial dispatch queue for observer work, never on the main thread.
-// Apps' icons are drawn on a serial dispatch queue of their own, from the
-// asset server's goroutine.
 // An app that doesn't answer one of them in time is asked nothing more for
 // that call, and for a few seconds the Platform's calls about its windows
-// fail at once.
+// fail at once. Apps' icons are drawn on a serial dispatch queue of their
+// own, from the asset server's goroutine.
 //
 // Native callbacks into Go never block and never take Bench's locks. They
 // build a platform.Event and hand it to the event queue, which sends it on
 // the buffered Events channel without waiting. When the channel is full,
 // moves and resizes, and Web items' titles, addresses, states, and icons,
 // are coalesced (only the latest frame per window, and text, state, or icon
-// per item, is kept, unless other events about it came between) and other events
-// wait, in order, in a bounded overflow list.
+// per item, is kept, unless other events about it came between) and other
+// events wait, in order, in a bounded overflow list.
 //
 // # Window events
 //

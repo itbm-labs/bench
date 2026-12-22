@@ -23,8 +23,8 @@
 #     other site just after the user clicks in it (once, with cliclick).
 #  b. A link that the user clicks to a page on the item's site that sends
 #     them on to the other site with location.replace.
-#  c. A page that brings up an alert of 1,999 characters, then one more
-#     with 2,000,000 combining marks (U+0301).
+#  c. A page that brings up one alert, whose text is 1,999 characters, then
+#     one more character with 2,000,000 combining marks (U+0301).
 #  d. A page that brings up an alert, then reloads itself, again and again.
 #
 # For a and b, the item must stay on its site, and the other site's page
@@ -713,7 +713,7 @@ check_redirector
 
 check_long_alert() {
 	local item t0 dialog heading longest sent s ok times answered page
-	log "c: an alert of 1,999 characters, then one with 2,000,000 combining marks"
+	log "c: an alert whose text ends with a character with 2,000,000 combining marks"
 	activate_bench
 	if ! item=$(switch_tab 2); then
 		record "c. Long alert: the item's tab shows" no "Bench didn't switch to the Long alert tab"

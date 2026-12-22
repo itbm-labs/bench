@@ -198,7 +198,8 @@ func Fetch(ctx context.Context, client *http.Client, address string) ([]byte, er
 	return data, nil
 }
 
-// dataBytes decodes a data: address, base64 or percent-encoded.
+// dataBytes decodes a data: address as a browser does: percent-encoded, and
+// then perhaps base64, whose padding and spaces don't matter.
 func dataBytes(address string) ([]byte, error) {
 	header, payload, ok := strings.Cut(address[len("data:"):], ",")
 	if !ok {
@@ -210,22 +211,19 @@ func dataBytes(address string) ([]byte, error) {
 			return nil, ErrNotImage
 		}
 	}
-	var data []byte
-	if slices.Contains(params[1:], "base64") {
-		if base64.StdEncoding.DecodedLen(len(payload)) > MaxBytes+3 {
+	text, err := url.PathUnescape(payload)
+	if err != nil {
+		return nil, ErrNotImage
+	}
+	data := []byte(text)
+	if last := params[len(params)-1]; len(params) > 1 && strings.EqualFold(strings.TrimSpace(last), "base64") {
+		text = strings.TrimRight(strings.Join(strings.Fields(text), ""), "=")
+		if base64.RawStdEncoding.DecodedLen(len(text)) > MaxBytes {
 			return nil, ErrTooBig
 		}
-		d, err := base64.StdEncoding.DecodeString(payload)
-		if err != nil {
+		if data, err = base64.RawStdEncoding.DecodeString(text); err != nil {
 			return nil, ErrNotImage
 		}
-		data = d
-	} else {
-		d, err := url.PathUnescape(payload)
-		if err != nil {
-			return nil, ErrNotImage
-		}
-		data = []byte(d)
 	}
 	if len(data) > MaxBytes {
 		return nil, ErrTooBig
