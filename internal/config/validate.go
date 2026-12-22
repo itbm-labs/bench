@@ -40,13 +40,7 @@ const colourList = "red, yellow, green, cyan, blue, purple, pink, or grey"
 // enough to be a likely slip, as suggest does for a field: "grey" for the
 // American "gray", or "purple" for "purpel".
 func nearestColour(s string) string {
-	best, bestDist := "", 3
-	for _, c := range TabColours() {
-		if d := editDistance(strings.ToLower(s), c); d < bestDist && d < len(c) {
-			best, bestDist = c, d
-		}
-	}
-	return best
+	return nearest(TabColours(), s)
 }
 
 // Item kinds, by the field that sets them, in the order messages list them.

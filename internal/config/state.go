@@ -280,12 +280,7 @@ func CheckState(s *State) error {
 		if !ok {
 			return fmt.Errorf("item %q, in %s, isn't in items", id, where)
 		}
-		switch item.Kind {
-		case stateKindWeb, stateKindApp, stateKindBuiltin:
-		default:
-			return fmt.Errorf("item %q has an unknown kind, %q", id, item.Kind)
-		}
-		return nil
+		return checkKind(id, item)
 	}
 	for _, t := range s.Tabs {
 		if t.Root == nil {
@@ -312,6 +307,15 @@ func CheckState(s *State) error {
 		}
 	}
 	return nil
+}
+
+// checkKind reports an item whose kind isn't one that Bench knows.
+func checkKind(id string, item ItemState) error {
+	switch item.Kind {
+	case stateKindWeb, stateKindApp, stateKindBuiltin:
+		return nil
+	}
+	return fmt.Errorf("item %q has an unknown kind, %q", id, item.Kind)
 }
 
 // checkNodeIDs checks that no pane or split ID is in two tabs, because
@@ -427,8 +431,8 @@ func tidyClosed(s *State) {
 }
 
 // checkClosed reports why a closed tab can't be reopened, or returns nil:
-// it needs a name and a valid tree, and every item in its tree must be in
-// its own Items, with a known kind, and in the tree once.
+// it needs a name and a valid tree, which holds each item once, and every
+// item in its tree must be in its own Items, with a known kind.
 func checkClosed(c ClosedTab) error {
 	t := c.Tab
 	if t.Name == "" || t.Root == nil {
@@ -437,21 +441,14 @@ func checkClosed(c ClosedTab) error {
 	if err := layout.Validate(t.Root); err != nil {
 		return fmt.Errorf("closed tab %q's tree isn't valid: %w", t.Name, err)
 	}
-	seen := map[string]bool{}
 	for _, id := range treeItems(t.Root) {
 		item, ok := c.Items[id]
-		switch {
-		case seen[id]:
-			return fmt.Errorf("item %q is in closed tab %q twice", id, t.Name)
-		case !ok:
+		if !ok {
 			return fmt.Errorf("item %q, in closed tab %q, isn't in its items", id, t.Name)
 		}
-		switch item.Kind {
-		case stateKindWeb, stateKindApp, stateKindBuiltin:
-		default:
-			return fmt.Errorf("item %q has an unknown kind, %q", id, item.Kind)
+		if err := checkKind(id, item); err != nil {
+			return err
 		}
-		seen[id] = true
 	}
 	return nil
 }

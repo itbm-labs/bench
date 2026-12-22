@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"maps"
 	"os"
 	"regexp"
 	"slices"
@@ -57,7 +58,7 @@ func checkModules(src *sources) []error {
 			errs = append(errs, fmt.Errorf("components lists %s, which Bench.app no longer links: remove it, then run make acknowledgements", c.Module))
 		}
 	}
-	for _, path := range sortedKeys(src.modules) {
+	for _, path := range slices.Sorted(maps.Keys(src.modules)) {
 		if !listed[path] {
 			errs = append(errs, fmt.Errorf("Bench.app links %s %s, which components doesn't list: check its licence, and any code it includes from other projects, add it to components in build/acknowledgements/components.go, then run make acknowledgements",
 				path, src.modules[path].Version))
@@ -84,7 +85,7 @@ func checkVendored(src *sources) []error {
 				c.Package, c.Version, v))
 		}
 	}
-	for _, pkg := range sortedKeys(src.vendored) {
+	for _, pkg := range slices.Sorted(maps.Keys(src.vendored)) {
 		if !listed[pkg] {
 			errs = append(errs, fmt.Errorf("frontend/vendor/README.md lists %s, which components doesn't: check its licence, add it to components in build/acknowledgements/components.go, then run make acknowledgements", pkg))
 		}
@@ -323,16 +324,6 @@ func sortEntries(entries []entry) {
 	for i := range entries {
 		sortEntries(entries[i].Parts)
 	}
-}
-
-// sortedKeys returns a map's keys in order.
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	return keys
 }
 
 // pageComment heads the page, in place of a comment in the template, which

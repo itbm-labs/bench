@@ -21,20 +21,8 @@ var errNoApp = errors.New("Bench's app needs macOS, built with cgo. For the brow
 func appFlags(*flag.FlagSet) func(*cli, []string) error {
 	return func(c *cli, args []string) error {
 		if len(args) > 0 {
-			return usageErrorf("unexpected argument %q; see bench help for the commands", args[0])
+			return unexpectedAppArgs(args)
 		}
 		return errNoApp
 	}
 }
-
-func arrange(*cli, string, string) error { return errNeedsMacOS }
-func restore(*cli, string) error         { return errNeedsMacOS }
-func watchdog(*cli, string) error        { return errNeedsMacOS }
-
-// scriptsHere says that the script subcommands control only the macOS
-// app.
-func scriptsHere() error { return errScriptsNeedMacOS }
-
-// forwardToBench can't forward here: only the macOS app has the
-// single-instance lock that the arguments go through.
-func forwardToBench(string, []string) error { return errScriptsNeedMacOS }

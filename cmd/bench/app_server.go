@@ -29,7 +29,7 @@ func appFlags(fs *flag.FlagSet) func(*cli, []string) error {
 	dir := dirFlag(fs, "the preview's support folder (default: Preview in Bench's support folder)")
 	return func(c *cli, args []string) error {
 		if len(args) > 0 {
-			return usageErrorf("unexpected argument %q; see bench help for the commands", args[0])
+			return unexpectedAppArgs(args)
 		}
 		if *port < 1 || *port > 65535 {
 			return usageErrorf("--port must be from 1 to 65535")
@@ -75,15 +75,3 @@ func checkPort(port int) error {
 	}
 	return l.Close()
 }
-
-func arrange(*cli, string, string) error { return errNeedsMacOS }
-func restore(*cli, string) error         { return errNeedsMacOS }
-func watchdog(*cli, string) error        { return errNeedsMacOS }
-
-// scriptsHere says that the script subcommands control only the macOS
-// app.
-func scriptsHere() error { return errScriptsNeedMacOS }
-
-// forwardToBench can't forward here: only the macOS app has the
-// single-instance lock that the arguments go through.
-func forwardToBench(string, []string) error { return errScriptsNeedMacOS }

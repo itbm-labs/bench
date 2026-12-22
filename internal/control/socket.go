@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"os"
@@ -36,8 +37,11 @@ const socketPerm = 0o600
 // app would.
 const maxSocketPath = 103
 
-// Request lines that the socket answers.
+// listRequest is the request line that the socket answers.
 const listRequest = "list"
+
+// maxRequest is the most of a request line that the socket reads, in bytes.
+const maxRequest = 64
 
 // ioWait is how long either end waits for the other to send its line.
 const ioWait = 2 * time.Second
@@ -159,7 +163,7 @@ func (s *Server) serve(c *net.UnixConn) {
 		return
 	}
 	_ = c.SetDeadline(time.Now().Add(ioWait))
-	line, err := bufio.NewReader(&limited{c, 64}).ReadString('\n')
+	line, err := bufio.NewReader(io.LimitReader(c, maxRequest)).ReadString('\n')
 	if err != nil {
 		return
 	}
@@ -181,24 +185,6 @@ func (s *Server) serve(c *net.UnixConn) {
 // errorReply is the socket's reply when it can't answer.
 type errorReply struct {
 	Error string `json:"error"`
-}
-
-// limited reads at most n bytes from r, then gives an error.
-type limited struct {
-	r interface{ Read([]byte) (int, error) }
-	n int
-}
-
-func (l *limited) Read(p []byte) (int, error) {
-	if l.n <= 0 {
-		return 0, errors.New("the request is too long")
-	}
-	if len(p) > l.n {
-		p = p[:l.n]
-	}
-	n, err := l.r.Read(p)
-	l.n -= n
-	return n, err
 }
 
 // Close stops answering, waits for the replies on their way, and removes

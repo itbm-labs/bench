@@ -41,7 +41,7 @@ func init() { runtime.LockOSThread() }
 func appFlags(*flag.FlagSet) func(*cli, []string) error {
 	return func(c *cli, args []string) error {
 		if len(args) > 0 {
-			return usageErrorf("unexpected argument %q; see bench help for the commands", args[0])
+			return unexpectedAppArgs(args)
 		}
 		return runApp(c)
 	}
