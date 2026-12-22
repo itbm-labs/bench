@@ -510,10 +510,11 @@ function sizesAt(drag, pos, gap) {
   return sizes;
 }
 
-// gapSetting is the gap between panes, in points.
+// gapSetting is the gap between panes, in points: Go's default if its
+// settings don't say.
 function gapSetting() {
   const s = store.view && store.view.settings;
-  return s && Number.isFinite(s.gap) ? s.gap : 8;
+  return s && Number.isFinite(s.gap) ? s.gap : 4;
 }
 
 function centreOf(dv) {

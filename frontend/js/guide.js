@@ -5,7 +5,7 @@
 // (editor.js), and then a few tabs made of the apps that are installed
 // (StarterTabs); then four tips. Help ▸ Show Welcome Guide opens it again.
 
-import { act, closeOverlay, isDemo, openerKey, store, update } from './state.js';
+import { act, closeOverlay, isDemo, showOverlay, store, update } from './state.js';
 import { anyColoured, esc, fmt, ICONS, joinNames, keysOf, LAYOUT_MODES, tabDot } from './util.js';
 import { GRIP } from './dialogs.js';
 import { tile } from './tiles.js';
@@ -104,18 +104,17 @@ function firstFocus(view, g) {
 
 // openGuide opens the welcome guide at its first page.
 function openGuide() {
-  const { ui } = store;
-  if (ui.overlay === 'guide') return;
-  if (!ui.overlay) ui.opener = openerKey();
-  ui.menu = null;
-  ui.paneLater = null;
-  ui.add = null;
-  ui.editor = null;
-  ui.settings = null;
-  ui.overlay = 'guide';
-  ui.guide = newGuide(store.view);
-  ui.pendingFocus = firstFocus(store.view, ui.guide);
+  if (store.ui.overlay === 'guide') return;
+  startGuide(store.view);
   update();
+}
+
+// startGuide shows the guide at its first page, from the next render.
+function startGuide(view) {
+  const { ui } = store;
+  showOverlay('guide');
+  ui.guide = newGuide(view);
+  ui.pendingFocus = firstFocus(view, ui.guide);
 }
 
 // showGuide opens the guide again, for Help ▸ Show Welcome Guide and Jump
@@ -130,12 +129,7 @@ export function showGuide() {
 export function maybeOpenGuide(view) {
   const { ui } = store;
   if (!view.firstRun || ui.guideClosed || ui.overlay || ui.drag) return;
-  ui.opener = openerKey();
-  ui.menu = null;
-  ui.paneLater = null;
-  ui.overlay = 'guide';
-  ui.guide = newGuide(view);
-  ui.pendingFocus = firstFocus(view, ui.guide);
+  startGuide(view);
 }
 
 // dismissGuide closes the guide for good.

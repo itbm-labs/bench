@@ -5,7 +5,7 @@
 // Escape, or the field losing the focus, cancels.
 
 import { act, overlayOpen, shownCurrent, store, switchTab, update } from './state.js';
-import { esc, itemOf, labelOf, tabKey, uniqueTabName } from './util.js';
+import { composing, esc, itemOf, labelOf, tabKey, uniqueTabName } from './util.js';
 import { hidePreview } from './preview.js';
 
 // MAX_NAME is the longest name the field takes, as Go keeps for a
@@ -258,7 +258,7 @@ export function useAutomaticTitle(itemId) {
 // renameKeys handles Return and Escape in the field. Keys that an input
 // method uses to compose text are its own.
 export function renameKeys(e) {
-  if (e.isComposing || e.keyCode === 229) return;
+  if (composing(e)) return;
   if (e.key === 'Enter') {
     e.preventDefault();
     commitRename();

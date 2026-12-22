@@ -11,7 +11,7 @@
 
 import { call, errorText } from './bridge.js';
 import {
-  act, closeOverlay, isDemo, openerKey, overlayOpen, runPaneLater, shownCurrent, store, switchTab, toast, update,
+  act, closeOverlay, isDemo, overlayOpen, runPaneLater, showOverlay, shownCurrent, store, switchTab, toast, update,
 } from './state.js';
 import {
   activeKey, anyColoured, contentRect, currentTab, esc, focusedPaneID, ICONS, inThisWindow, itemOf, keysOf, labelOf, LAYOUT_MODES, leaves,
@@ -35,13 +35,7 @@ import { openShortcuts } from './shortcuts.js';
 // openPalette opens the jump palette.
 export function openPalette() {
   const { ui } = store;
-  if (!ui.overlay) ui.opener = openerKey();
-  ui.menu = null;
-  ui.paneLater = null;
-  ui.overlay = 'palette';
-  ui.add = null;
-  ui.editor = null;
-  ui.settings = null;
+  showOverlay('palette');
   // The row selected is chosen once the rows are drawn (renderRows).
   ui.palette = { query: '', sel: null };
   ui.pendingFocus = 'palette-query';

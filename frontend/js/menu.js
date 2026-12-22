@@ -9,8 +9,7 @@ import {
 } from './state.js';
 import {
   activeKey, anyColoured, attentionOf, colourOf, contentOrigin, currentTab, esc, focusKey, ICONS, inThisWindow, isPage, itemOf, keysOf, labelOf,
-  LAYOUT_MODES,
-  layoutText, leaves, markerOf, realPaneOf, sentence, statusMark, statusText, tabDot, tabsOf, termKey, undoHint, windowElement,
+  LAYOUT_MODES, layoutText, leaves, markerOf, realPaneOf, sentence, statusMark, statusText, tabDot, tabsOf, termKey, undoHint, windowElement,
 } from './util.js';
 import { makeWebApp, openAdd, splitEmpty } from './palette.js';
 import { followTab, openEditor } from './editor.js';
@@ -496,8 +495,7 @@ function menuEntriesOf(view, m) {
 // pointer. The layout menu's subject never goes, nor do the notices', which
 // keep the recent messages once the notices have gone.
 export function staleMenu(view, m) {
-  if (m.kind === 'layout') return false;
-  if (m.kind === 'notices') return false;
+  if (m.kind === 'layout' || m.kind === 'notices') return false;
   if (m.kind === 'attention') return m.tab !== view.current || attentionKey(view) !== m.key;
   if (m.kind === 'tab') return !followTab(m, view);
   const panes = (view.display && view.display.panes) || [];
@@ -935,7 +933,7 @@ function stopHover() {
 // pointer only passed over on its way out doesn't open.
 function onMenuPointerMove(e) {
   const m = store.ui.menu;
-  if (!m || m.kind !== 'window' || e.pointerType === 'touch') return;
+  if (!m || e.pointerType === 'touch') return;
   const prev = hover.point;
   const point = { x: e.clientX, y: e.clientY };
   hover.point = point;
@@ -950,8 +948,7 @@ function onMenuPointerMove(e) {
     return;
   }
   const entry = el.closest('.menu-item');
-  const index = entry ? Number(entry.dataset.index) : -1;
-  const target = entry && entry.dataset.action === 'menu-sub' ? (store.ui.menuEntries[index] || {}).id || null : null;
+  const target = submenuOf(entry);
   if (target === (m.sub || null)) {
     stopHover();
     return;
@@ -969,6 +966,13 @@ function onMenuPointerMove(e) {
   hover.timer = setTimeout(() => hoverApply(m, target, entry ? entry.dataset.key : null), HOVER_MS);
 }
 
+// submenuOf returns the id of the submenu that a menu's entry, an element,
+// opens, or null.
+function submenuOf(entry) {
+  if (!entry || entry.dataset.action !== 'menu-sub') return null;
+  return (store.ui.menuEntries[Number(entry.dataset.index)] || {}).id || null;
+}
+
 // hoverSettle makes the change that the entry under the pointer asks for,
 // once the pointer has stopped on its way to the submenu.
 function hoverSettle(m) {
@@ -977,8 +981,7 @@ function hoverSettle(m) {
   const el = document.elementFromPoint(hover.point.x, hover.point.y);
   if (!el || el.closest('#menu-sub') || !el.closest('#menu-root > .menu:not(.submenu)')) return;
   const entry = el.closest('.menu-item');
-  const index = entry ? Number(entry.dataset.index) : -1;
-  const target = entry && entry.dataset.action === 'menu-sub' ? (store.ui.menuEntries[index] || {}).id || null : null;
+  const target = submenuOf(entry);
   if (target !== (m.sub || null)) hoverApply(m, target, entry ? entry.dataset.key : null);
 }
 

@@ -13,7 +13,7 @@ import {
   tabAgentText, tabKey, unreadMark, unreadNote, unreadText, unreadTip, withKeys,
 } from './util.js';
 import { placeholderFor } from './placeholders.js';
-import { fitMenu, renderMenu, staleMenu } from './menu.js';
+import { fitMenu, panesCanClose, renderMenu, staleMenu } from './menu.js';
 import {
   captureMarks, captureNotes, focusPageFind, forgetPageFinds, NOT_LOADED, pageFindBar, tabCaptureMark, tabCaptureText,
 } from './pages.js';
@@ -648,9 +648,7 @@ function applyFrame(view) {
   if (demo && WINDOW) {
     // The browser preview draws a display's window in a browser tab of
     // its own, which the main window's demo bar opens (demoWindows).
-    const hint = demoWindowHint(view);
-    setRegion($('demo-hint'), esc(hint));
-    if ($('demo-hint').title !== hint) $('demo-hint').title = hint;
+    setDemoHint(demoWindowHint(view));
     $('demo-windows').hidden = true;
   } else if (demo) {
     setRegion($('screen-picker'), SCREENS.map((s) =>
@@ -670,13 +668,17 @@ function applyFrame(view) {
       if (monitor.textContent !== label) monitor.textContent = label;
       if (monitor.title !== title) monitor.title = title;
     }
-    const hint = demoHint(view);
-    setRegion($('demo-hint'), esc(hint));
-    if ($('demo-hint').title !== hint) $('demo-hint').title = hint;
+    setDemoHint(demoHint(view));
     const links = demoWindows(view);
     setRegion($('demo-windows'), links);
     $('demo-windows').hidden = !links;
   }
+}
+
+// setDemoHint shows the demo bar's note, whose tooltip has all of it.
+function setDemoHint(hint) {
+  setRegion($('demo-hint'), esc(hint));
+  if ($('demo-hint').title !== hint) $('demo-hint').title = hint;
 }
 
 // demoScreenOf returns the simulated screen that the browser preview draws
@@ -694,14 +696,14 @@ function demoScreenOf(view) {
 function demoWindows(view) {
   return (view.windows || []).map((w) => '<a class="btn small" href="/?window=' + encodeURIComponent(w.key) + '" target="_blank"'
     + ' rel="noopener" data-key="demo-window-' + esc(w.key) + '" title="' + esc('Open the window that Bench has on ' + w.screen
-      + ', as on a Mac it shows on that display') + '">' + esc(w.screen + '\u2019s window') + '</a>').join('');
+      + ', as on a Mac it shows on that display') + '">' + esc(w.screen + '\'s window') + '</a>').join('');
 }
 
 // demoWindowHint is the demo bar's note in a display's window's page.
 function demoWindowHint(view) {
   const w = (view.windows || []).find((x) => x.key === WINDOW);
   const name = w ? w.screen : 'another display';
-  return 'Bench\u2019s window on ' + name + '. It shows the tabs that belong to ' + name + '.';
+  return 'Bench\'s window on ' + name + '. It shows the tabs that belong to ' + name + '.';
 }
 
 // demoHint is the demo bar's reminder of what to try. In the browser
@@ -785,8 +787,9 @@ function tabKeysShown(view) {
 // the total too. A tab whose terminals have agents that work, have
 // finished, or stopped with an error has one mark for them (tabAgentMark),
 // and the agents that need you count in its bell (TabView's attention,
-// which Go counts). A tab's × closes it (closeCross), in its shortcut's place, or in an empty slot of its own
-// on a tab that doesn't show one, so that it never covers the tab's name.
+// which Go counts). A tab's × closes it (closeCross), in its shortcut's
+// place, or in an empty slot of its own on a tab that doesn't show one, so
+// that it never covers the tab's name.
 // The tab that a switch is on its way to shows as current at once, before
 // the View that has it current (shownCurrent, decision 67). A tab with a
 // colour has an underline in it, under its name (decision 74), and the
@@ -944,7 +947,6 @@ function subtabStrip(view, p, active, label) {
   const stop = selected || drawn[0];
   const subtabs = drawn.map((id) => {
     const it = itemOf(view, id);
-    if (!it) return '';
     // An item that isn't ready says so on its sub-tab, because its body
     // may be covered: by its own window when it needs more room, for one.
     // A marker on its monogram shows what kind of status it is, by its
@@ -1163,8 +1165,6 @@ function renderBody(view, p, item, attrs = '') {
 // there. A pane in a split can close, so that the rest of the tab closes up,
 // zoomed or not.
 function contentEmpty(view, p) {
-  const d = view.display || {};
-  const tab = currentTab(view);
   const id = esc(p.id);
   const waiting = (p.remembered || []).map((r) => {
     const key = id + '-' + esc(r.bundleId);
@@ -1176,7 +1176,7 @@ function contentEmpty(view, p) {
       + '<button type="button" class="btn" data-action="remove-remembered" data-pane="' + id + '" data-app="' + esc(r.bundleId) + '" data-key="forget-' + key + '">Remove from this pane</button>'
       + '</span></div>';
   }).join('');
-  const close = (d.zoomed ? (tab && tab.panes) || 0 : (d.panes || []).length) > 1
+  const close = panesCanClose(view)
     ? '<button type="button" class="btn" data-action="close-pane" data-pane="' + id + '" data-key="close-pane-' + id + '">Close this pane</button>'
     : '';
   return '<div class="empty" data-scroll="empty-' + esc(view.current) + '-' + id + '">' + (waiting || '<span>No windows in this pane yet.</span>' + emptyHint(view))

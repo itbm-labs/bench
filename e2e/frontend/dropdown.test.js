@@ -290,6 +290,22 @@ test('the drop-down\'s panel page has Hide, with the shortcut, and Escape on its
   assert.deepEqual((await fake.waitForCall('BackToBench')).args, ['w5']);
 });
 
+test('Escape with keyCode 229, as WebKit sends after a composition, doesn\'t hide the drop-down\'s panel', async (t) => {
+  const { page, fake, close } = await openTerminalWindow({ id: 'w5', dropdown: true, world: withDropdown(true) });
+  t.after(close);
+  await page.focus('[data-action="hide-dropdown"]');
+  const cdp = await page.context().newCDPSession(page);
+  const escape = async (code) => {
+    await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: code });
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: code });
+  };
+  await escape(229);
+  await settle(page);
+  assert.equal(fake.callsTo('HideDropdown').length, 0);
+  await escape(27);
+  await fake.waitForCall('HideDropdown');
+});
+
 test('⌘⎋ in the drop-down\'s panel hides it, even while a program has Escape, and so does a click in another app', async (t) => {
   const { page, fake, close } = await openTerminalWindow({ id: 'w5', dropdown: true, world: withDropdown(true) });
   t.after(close);

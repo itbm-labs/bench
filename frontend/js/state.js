@@ -736,6 +736,20 @@ export function openerKey() {
   return m ? m.opener : activeKey();
 }
 
+// showOverlay opens dialog overlay (ui.overlay) in place of the open menu or
+// dialog, whose draft goes. The dialog then sets its own state, and calls
+// update.
+export function showOverlay(overlay) {
+  const { ui } = store;
+  if (!ui.overlay) ui.opener = openerKey();
+  ui.menu = null;
+  ui.paneLater = null;
+  ui.add = null;
+  ui.editor = null;
+  ui.settings = null;
+  ui.overlay = overlay;
+}
+
 // menuOpen reports whether a menu is open: one drawn in HTML, or a native
 // one.
 export function menuOpen() {

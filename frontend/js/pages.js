@@ -9,7 +9,7 @@
 
 import { setClipboardText } from './bridge.js';
 import { act, isDemo, store, toast, update } from './state.js';
-import { esc, ICONS, isPage, itemOf, joinNames } from './util.js';
+import { composing, esc, ICONS, isPage, itemOf, joinNames } from './util.js';
 
 // NOT_LOADED is what the tooltip of a web page that Bench hasn't loaded
 // (ItemView's notLoaded) says, on its sub-tab and in the overview of every
@@ -158,7 +158,7 @@ export function setFindText(itemId, text) {
 // an input method uses to compose text are its own.
 export function pageFindKeys(e) {
   const id = e.target.dataset.pageFind;
-  if (e.isComposing || e.keyCode === 229) return;
+  if (composing(e)) return;
   if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !e.altKey) {
     e.preventDefault();
     findInPage(id, e.shiftKey);

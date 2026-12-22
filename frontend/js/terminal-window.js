@@ -20,7 +20,7 @@
 
 import { call, errorText, on } from './bridge.js';
 import { act, toast } from './state.js';
-import { DROPDOWN_HIDE_KEYS, esc, itemOf, labelOf, withKeys } from './util.js';
+import { composing, DROPDOWN_HIDE_KEYS, esc, itemOf, labelOf, waitForFonts, withKeys } from './util.js';
 import { closeText, renderQuestion } from './quit.js';
 import { renderTerminalMenu } from './menu.js';
 import * as terminals from './terminals.js';
@@ -179,7 +179,7 @@ function installQuestion(id) {
   });
   // Capture, so that Escape and Tab reach the question before the terminal.
   document.addEventListener('keydown', (e) => {
-    if (!question || e.isComposing) return;
+    if (!question || composing(e)) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -244,13 +244,13 @@ function hideDropdown() {
 function installDropdown(id) {
   // Capture, so that ⌘⎋ doesn't reach the terminal.
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.isComposing) return;
+    if (e.key !== 'Escape' || !e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || composing(e)) return;
     e.preventDefault();
     e.stopPropagation();
     hideDropdown();
   }, true);
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || e.isComposing || menu || question || e.defaultPrevented) return;
+    if (e.key !== 'Escape' || composing(e) || menu || question || e.defaultPrevented) return;
     if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.term-host')) return;
     e.preventDefault();
     hideDropdown();
@@ -341,19 +341,11 @@ function installMenu(id) {
   });
   // Capture, so that the menu's keys reach it before the terminal.
   document.addEventListener('keydown', (e) => {
-    if (menu && !e.isComposing) menuKeys(id, e);
+    if (menu && !composing(e)) menuKeys(id, e);
   }, true);
   window.addEventListener('blur', (e) => {
     if (e.target === window) closeMenu(id, false);
   });
-}
-
-// loadFont waits briefly for the terminal's font, so that it measures the
-// right one.
-function loadFont() {
-  if (!document.fonts || !document.fonts.load) return Promise.resolve();
-  const font = document.fonts.load('400 13px "IBM Plex Mono"').catch(() => {});
-  return Promise.race([font, new Promise((r) => setTimeout(r, 1500))]);
 }
 
 // bootTerminalWindow draws the terminal with item ID id in the whole window:
@@ -411,7 +403,7 @@ export async function bootTerminalWindow(id, asDropdown = false) {
     showMessage(errorText(err));
     return;
   }
-  await loadFont();
+  await waitForFonts('400 13px "IBM Plex Mono"');
   if (ended) return;
   body.dataset.term = id;
   terminals.attach(win);

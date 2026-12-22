@@ -446,6 +446,7 @@ body.dragging-subtab .new-tab.drop-target,
 .title-note:hover, .title-note[aria-expanded="true"] { background: var(--warning-wash-strong); }
 .title-note:active { background: var(--warning-wash-strong); border-color: var(--warning); }
 .title-note svg { flex: 0 0 auto; }
+
 /* ---------- Strips of tabs and sub-tabs ---------- */
 /* An end of a strip with more to show fades out (data-more, which
    strips.js sets). The mask's second layer keeps a scroll bar, if shown,
@@ -706,7 +707,6 @@ body.dragging-subtab, body.dragging-subtab *, body.dragging-tab, body.dragging-t
 .status-mark[data-marker="problem"] { color: var(--warning); }
 .status-mark[data-marker="opening"], .status-mark[data-marker="info"] { color: var(--text-muted); }
 .status-mark .mark-cut { stroke: var(--on-accent); }
-.subtab .mono-tile { position: relative; }
 .subtab .status-mark { position: absolute; top: -5px; right: -6px; background: var(--subtab-bg); }
 /* In the compact density, a coloured tab's pane header has too little room
    above its sub-tabs for the sign and the band along its top (decision
@@ -747,7 +747,7 @@ body[data-density="compact"] .pane[data-colour] > .pane-header .subtab .agent-ma
    smallest text that Apple's guidelines allow on the Mac. */
 .mono-tile {
   display: inline-flex; align-items: center; justify-content: center; flex: 0 0 22px;
-  width: 22px; height: 22px; border-radius: var(--radius-small); background: var(--bg-tile);
+  position: relative; width: 22px; height: 22px; border-radius: var(--radius-small); background: var(--bg-tile);
   font-family: var(--font-mono); font-size: 10px; font-weight: 500; color: var(--text);
 }
 .subtab .mono-tile { flex-basis: 20px; width: 20px; height: 20px; background: var(--bg-subtab-tile); }
@@ -755,7 +755,6 @@ body[data-density="compact"] .pane[data-colour] > .pane-header .subtab .agent-ma
    has loaded, and the tile then has no background of its own. It's drawn
    20px square in every tile, the size Go makes it for, at 2x, so a sub-tab
    is no taller with it. A sub-tab's status marker stays on top. */
-.mono-tile { position: relative; }
 .tile-icon {
   position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px;
   border-radius: 4px; opacity: 0; pointer-events: none;
@@ -1018,8 +1017,7 @@ body.is-terminal-window.file-drop-target-active .term-host::after {
   overflow: hidden; white-space: nowrap;
   background: var(--bg-chrome); border-top: 1px solid var(--line); font-size: 12px; color: var(--text-muted);
 }
-.status-main { display: flex; align-items: center; height: 29px; }
-.status-main { flex: 1 1 auto; gap: 16px; min-width: 0; }
+.status-main { flex: 1 1 auto; display: flex; align-items: center; gap: 16px; min-width: 0; height: 29px; }
 .status-layout {
   flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
   height: 20px; padding: 0 6px; margin: 0 -6px; border: 0; border-radius: var(--radius-small);

@@ -19,7 +19,7 @@ import { SearchAddon } from '../vendor/xterm-addon-search/addon-search.mjs';
 import { WebLinksAddon } from '../vendor/xterm-addon-web-links/addon-web-links.mjs';
 import { call, clipboardText, setClipboardText } from './bridge.js';
 import { act, actLatest, announce, toast } from './state.js';
-import { agentEventLine, agentOf, ICONS, itemOf, sentence } from './util.js';
+import { agentEventLine, agentOf, composing, ICONS, itemOf, sentence } from './util.js';
 import { setDropTarget } from './drops.js';
 
 // sessions holds each terminal by item ID.
@@ -737,7 +737,7 @@ function findBar(s) {
 // ⌘G, ⇧⌘G, ⌘+, ⌘−, and ⌘0 do what they do in the terminal. Keys that an
 // input method uses to compose text are its own.
 function findKeys(s, e) {
-  if (e.isComposing || e.keyCode === 229) return;
+  if (composing(e)) return;
   if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !e.altKey) {
     e.preventDefault();
     find(s, e.shiftKey);

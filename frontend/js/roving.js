@@ -209,8 +209,8 @@ export function rovingKeys(e) {
   else if (e.key === 'Home') next = ms[0];
   else if (e.key === 'End') next = ms[n - 1];
   else if (tab && e.key === 'ArrowDown' && group.matches('#titlebar .tabs')) {
-    const strip = paneStrip();
-    next = strip ? stopOf(strip) : null;
+    const below = paneStrip();
+    next = below ? stopOf(below) : null;
     if (!next) return false;
     const t = ((store.view && store.view.tabs) || [])[Number(el.dataset.index)];
     e.preventDefault();

@@ -109,10 +109,10 @@ export function setDontAsk(on) {
 
 // confirmQuit is the question's Quit, or Quit and Reopen: Go quits Bench,
 // without asking again, and opens it again for the latter, and with Don't
-// ask again ticked, turns the question off first.
-// The question stays until Go answers, so that a double click quits once,
-// and closes, with any dialog it covered, if Go answers at all, as in the
-// browser preview, which never quits.
+// ask again ticked, turns the question off first. The question stays until
+// Go answers, so that a double click quits once, and closes, with any
+// dialog it covered, if Go answers at all, as in the browser preview, which
+// never quits.
 export async function confirmQuit() {
   const { ui } = store;
   const q = ui.quit;

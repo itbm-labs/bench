@@ -636,6 +636,22 @@ export function pairText(a, b) {
   return x.mods === y.mods ? x.mods + x.key + ' ' + y.key : a + ' ' + b;
 }
 
+// composing reports whether a key event belongs to an input method's
+// composition: while text is being composed, and, in WebKit, for the
+// Return or Escape that ends it, which comes after compositionend with
+// keyCode 229.
+export function composing(e) {
+  return e.isComposing || e.keyCode === 229;
+}
+
+// waitForFonts waits for fonts, each as CSS names one ('400 13px "IBM Plex
+// Mono"'), but only briefly, so that terminals measure the right font.
+export function waitForFonts(...fonts) {
+  if (!document.fonts || !document.fonts.load) return Promise.resolve();
+  const loaded = Promise.all(fonts.map((f) => document.fonts.load(f))).catch(() => {});
+  return Promise.race([loaded, new Promise((r) => setTimeout(r, 1500))]);
+}
+
 // RELEASE_WAIT is how long, in milliseconds, the UI waits for the button
 // to come up after a move that reports no button held. WebKit on macOS reads
 // the buttons when it handles an event, not when it happened, so the last

@@ -17,7 +17,7 @@
 // aren't saved (afterAsking).
 
 import { act, closeOverlay, openerKey, store, update } from './state.js';
-import { itemOf, tabsOf } from './util.js';
+import { itemOf, joinNames, tabsOf } from './util.js';
 import { renderQuestion } from './quit.js';
 import { afterAsking } from './discard.js';
 
@@ -140,25 +140,19 @@ function count(n, what) {
   return n + ' ' + what + (n === 1 ? '' : 's');
 }
 
-// list joins phrases: "a", "a and b", or "a, b, and c".
-function list(parts) {
-  if (parts.length < 3) return parts.join(' and ');
-  return parts.slice(0, -1).join(', ') + ', and ' + parts[parts.length - 1];
-}
-
 // busyText names the terminals that are running something, which closing
 // ends.
 function busyText(busy) {
   const names = busy.map((b) => '“' + (b.running || b.title || 'a program') + '”');
   if (busy.length === 1) return names[0] + ' is still running in a terminal, and closing ends it.';
-  return busy.length + ' terminals are still running something (' + list(names) + '), and closing ends them.';
+  return busy.length + ' terminals are still running something (' + joinNames(names) + '), and closing ends them.';
 }
 
 // closeTabTitle is the question before closing a tab, in one sentence,
 // with what closes: "Close Plan and its 2 windows?", or on the only tab,
 // which stays, "Close the 2 windows in Plan?".
 function closeTabTitle(name, q) {
-  const what = list([count(q.windows, 'window'), count(q.pages, 'page'), count(q.terminals, 'terminal')].filter(Boolean));
+  const what = joinNames([count(q.windows, 'window'), count(q.pages, 'page'), count(q.terminals, 'terminal')].filter(Boolean));
   if (q.only) return what ? 'Close the ' + what + ' in ' + name + '?' : 'Close everything in ' + name + '?';
   return what ? 'Close ' + name + ' and its ' + what + '?' : 'Close ' + name + '?';
 }
@@ -186,7 +180,7 @@ function closeTabDetails(q) {
   const kinds = [[q.windows, 'window'], [q.pages, 'page'], [q.terminals, 'terminal']].filter(([n]) => n);
   if (kinds.length) {
     const total = kinds.reduce((n, [k]) => n + k, 0);
-    const names = list(kinds.map(([n, what]) => 'the ' + what + (n === 1 ? '' : 's')));
+    const names = joinNames(kinds.map(([n, what]) => 'the ' + what + (n === 1 ? '' : 's')));
     parts.push('Undo brings back the ' + (q.only ? 'layout' : 'tab') + ', but not ' + names + ' that ' + (total === 1 ? 'closes' : 'close') + '.');
   }
   return parts.join(' ');
