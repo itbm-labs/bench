@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/itbm/bench/internal/clock"
 	"github.com/itbm/bench/internal/config"
 	"github.com/itbm/bench/internal/update"
 )
@@ -86,10 +87,17 @@ func (e *Engine) scheduleUpdateCheckLocked() {
 	// A clock set back since doesn't put the next look off for longer.
 	every := config.UpdateEvery(e.cfg.Settings.UpdateInterval)
 	wait := min(max(e.updates.Checked.Add(every).Sub(e.clk.Now()), 0), every)
-	e.updateTimer = e.after(wait, func() {
+	// A timer that has fired waits for the lock, which Stop can't hold
+	// back: it does nothing once the settings have changed.
+	var timer clock.Timer
+	timer = e.after(wait, func() {
+		if e.updateTimer != timer {
+			return
+		}
 		e.updateTimer = nil
 		e.checkUpdatesLocked()
 	})
+	e.updateTimer = timer
 }
 
 // checkUpdatesLocked asks GitHub for the latest release, on a goroutine of

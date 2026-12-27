@@ -348,6 +348,7 @@ void benchFocusView(NSView *view) {
 	if (screenWindow != nil && screenWindow != gWindow && benchScreenWindowKey(screenWindow) != nil) {
 		// A web view in a display's window (decision 79), which is hidden
 		// while that window is raised.
+		benchScreenForgetFocusIn(screenWindow);
 		benchActivateBench();
 		[screenWindow makeKeyAndOrderFront:nil];
 		if (!view.hiddenOrHasHiddenAncestor) {
@@ -524,11 +525,34 @@ static void benchAcceptFirstMouse(void) {
 // other click goes to the UI's web view, which accepts first clicks. Moving
 // the window and double-click zoom come from the UI, through Wails.
 
+// benchPassThroughPrefix starts the names of the classes that
+// benchPassThrough makes.
+static NSString *const benchPassThroughPrefix = @"BenchPassThrough_";
+
+// benchPassThroughClass returns the class that benchPassThrough made for a
+// view of class cls, or Nil if it made none. It may not be cls itself: once
+// something observes the view (KVO), macOS moves the view to a subclass of
+// its own.
+static Class _Nullable benchPassThroughClass(Class cls) {
+	for (Class c = cls; c != Nil; c = class_getSuperclass(c)) {
+		if ([NSStringFromClass(c) hasPrefix:benchPassThroughPrefix]) {
+			return c;
+		}
+	}
+	return Nil;
+}
+
 // benchTitlebarHitTest is hitTest: for Bench's title bar views: the usual
 // answer over a button (the traffic lights), otherwise nil, so the hit test
-// goes on to the content below.
+// goes on to the content below. The usual answer is that of the class above
+// the one that has this method (benchPassThroughClass): the class above the
+// view's own may be that one, whose hitTest: is this, without end.
 static NSView *benchTitlebarHitTest(NSView *self, SEL _cmd, NSPoint point) {
-	struct objc_super sup = {self, class_getSuperclass(object_getClass(self))};
+	Class own = benchPassThroughClass(object_getClass(self));
+	if (own == Nil) {
+		return nil;
+	}
+	struct objc_super sup = {self, class_getSuperclass(own)};
 	NSView *hit = ((NSView * (*)(struct objc_super *, SEL, NSPoint)) objc_msgSendSuper)(&sup, _cmd, point);
 	for (NSView *v = hit; v != nil && v != self; v = v.superview) {
 		if ([v isKindOfClass:[NSButton class]]) {
@@ -545,11 +569,10 @@ static void benchPassThrough(NSView *view) {
 		return;
 	}
 	Class base = object_getClass(view);
-	NSString *baseName = NSStringFromClass(base);
-	if ([baseName hasPrefix:@"BenchPassThrough_"]) {
+	if (benchPassThroughClass(base) != Nil) {
 		return;
 	}
-	NSString *name = [@"BenchPassThrough_" stringByAppendingString:baseName];
+	NSString *name = [benchPassThroughPrefix stringByAppendingString:NSStringFromClass(base)];
 	Class sub = NSClassFromString(name);
 	if (sub == Nil) {
 		sub = objc_allocateClassPair(base, name.UTF8String, 0);

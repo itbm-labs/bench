@@ -38,6 +38,13 @@ func TestCandidates(t *testing.T) {
 			{Href: "https://example.com/any.ico", Rel: "icon"},
 			{Href: "https://example.com/touch.png", Rel: "apple-touch-icon-precomposed"},
 		}, []string{"https://example.com/touch.png", "https://example.com/any.ico", "https://example.com/favicon.ico"}},
+		{"a touch icon too small is like any small one", "https://example.com/", []Link{
+			{Href: "https://example.com/tiny.png", Rel: "apple-touch-icon", Sizes: "16x16"},
+			{Href: "https://example.com/48.png", Rel: "icon", Sizes: "48x48"},
+		}, []string{"https://example.com/48.png", "https://example.com/tiny.png", "https://example.com/favicon.ico"}},
+		{"a data: address's fragment", "https://example.com/", []Link{
+			{Href: "data:image/png;base64,AAAA#x", Rel: "icon"},
+		}, []string{"data:image/png;base64,AAAA", "https://example.com/favicon.ico"}},
 		{"SVGs, masks, and other links left out", "https://example.com/", []Link{
 			{Href: "https://example.com/i.svg", Rel: "icon"},
 			{Href: "https://example.com/i", Rel: "icon", Type: "image/svg+xml"},

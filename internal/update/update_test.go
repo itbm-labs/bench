@@ -31,6 +31,10 @@ func TestCompare(t *testing.T) {
 		{"0.2.0-beta", "0.2.0-alpha", 1},
 		{"0.2.0-1", "0.2.0-alpha", -1},
 		{"0.2.0-beta", "0.2.0-beta.1", -1},
+		// Only digits are a number, of any length, and other parts are words.
+		{"0.2.0-99999999999999999999", "0.2.0-100000000000000000000", -1},
+		{"0.2.0-99999999999999999999", "0.2.0-alpha", -1},
+		{"0.2.0--1", "0.2.0-5", 1},
 		{"0.2.0+build.5", "0.2.0", 0},
 	} {
 		got, err := Compare(tc.a, tc.b)

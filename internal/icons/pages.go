@@ -67,14 +67,16 @@ func (p *Pages) Found(itemID, pageURL string, links []Link) {
 	st.fetching++
 	ctx, cancel := context.WithCancel(context.Background())
 	st.cancel = cancel
-	go p.fetchIcon(ctx, cancel, itemID, st, st.fetching, candidates)
+	go p.fetchIcon(ctx, cancel, itemID, st, st.fetching, pageURL, candidates)
 }
 
-// fetchIcon fetches the first of the candidates that Fit can read, and
-// keeps it as the item's icon, unless Found has started another fetch for
-// it since, or it has been forgotten. With none, the item has no icon.
-func (p *Pages) fetchIcon(ctx context.Context, cancel context.CancelFunc, itemID string, st *pageIcon, fetching int, candidates []string) {
+// fetchIcon fetches the first of the candidates, of the page at pageURL,
+// that Fit can read, and keeps it as the item's icon, unless Found has
+// started another fetch for it since, or it has been forgotten. With none,
+// the item has no icon.
+func (p *Pages) fetchIcon(ctx context.Context, cancel context.CancelFunc, itemID string, st *pageIcon, fetching int, pageURL string, candidates []string) {
 	defer cancel()
+	ctx = forPage(ctx, pageURL)
 	var icon []byte
 	for _, address := range candidates {
 		data, err := p.fetch(ctx, p.client, address)

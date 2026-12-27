@@ -219,6 +219,30 @@ func (e *Engine) ShowItem(paneID, itemID string) error {
 	return nil
 }
 
+// ShowInTab switches to a tab, if it isn't current, and shows an item of
+// the tab in its pane there, and focuses it, as the jump palette does for a
+// window of a tab that another of Bench's windows shows (decision 79). It
+// does both at once: after a tab switch, that window is the active one, and
+// a second call from the palette's window would make that one active again.
+func (e *Engine) ShowInTab(tab int, itemID string) error {
+	e.lockFor(reasonTab)
+	defer e.unlock()
+	m := e.model
+	it := m.Items[itemID]
+	switch {
+	case m.Tab(tab) == nil:
+		return errNoTab(tab)
+	case it == nil:
+		return errGone
+	case m.PaneIn(tab, itemID) == nil:
+		return errNotInPane
+	}
+	showAgain(it)
+	m.ShowIn(itemID, tab)
+	e.switchToLocked(tab)
+	return nil
+}
+
 // MoveItem moves an item to the centre of a pane of tab (joining it) or to
 // an edge (splitting it), and says so, with Undo. Splits are refused in the
 // "tabs" view.
@@ -706,7 +730,7 @@ func (e *Engine) FocusDirection(dir string) error {
 	if err != nil {
 		return err
 	}
-	z := e.zoom
+	t, z := e.model.CurrentTab(), e.zoomedLocked()
 	zoomed := e.endZoomLocked()
 	disp := e.displayLocked()
 	if disp.compact {
@@ -715,11 +739,10 @@ func (e *Engine) FocusDirection(dir string) error {
 	next, ok := layout.Neighbour(framesOf(disp), disp.focus, d)
 	if !ok {
 		if zoomed {
-			e.zoom = z
+			e.setZoomLocked(t, z.ID)
 		}
 		return nil
 	}
-	t := disp.tab
 	e.model.FocusPane(t, t.Pane(next))
 	if zoomed {
 		e.arrangeLocked(arrangeOpts{})
@@ -738,11 +761,11 @@ func (e *Engine) FocusDirection(dir string) error {
 func (e *Engine) MoveDirection(dir string) error {
 	e.lock()
 	defer e.unlock()
-	z := e.zoom
+	t, z := e.model.CurrentTab(), e.zoomedLocked()
 	zoomed := e.endZoomLocked()
 	err := e.moveDirectionLocked(dir)
 	if err != nil && zoomed {
-		e.zoom = z
+		e.setZoomLocked(t, z.ID)
 	}
 	return err
 }
@@ -851,6 +874,25 @@ func (e *Engine) setSizesLocked(splitID string, sizes []float64) error {
 func (e *Engine) Rearrange() error {
 	e.lockFor(reasonRearrange)
 	defer e.unlock()
+	e.rearrangeLocked()
+	return nil
+}
+
+// RearrangeTab switches to a tab, if it isn't current, and arranges it
+// again, as Rearrange does, for a tab that another of Bench's windows shows
+// (see ShowInTab).
+func (e *Engine) RearrangeTab(tab int) error {
+	e.lockFor(reasonRearrange)
+	defer e.unlock()
+	if err := e.switchTabLocked(tab); err != nil {
+		return err
+	}
+	e.rearrangeLocked()
+	return nil
+}
+
+// rearrangeLocked is Rearrange with the lock held.
+func (e *Engine) rearrangeLocked() {
 	t := e.model.CurrentTab()
 	for _, id := range t.ItemIDs() {
 		if it := e.model.Items[id]; it != nil && it.keptMoving {
@@ -862,7 +904,6 @@ func (e *Engine) Rearrange() error {
 	e.recheckUnavailableLocked(t)
 	e.arrangeLocked(arrangeOpts{hideOtherApps: true})
 	e.toastLocked("Rearranged " + t.Name)
-	return nil
 }
 
 // Redock docks a window again that the user dragged out of its pane, or
@@ -1038,16 +1079,13 @@ func (e *Engine) ShowPreview(itemID string, anchor layout.Rect) error {
 func (e *Engine) ShowWindowPreview(window, itemID string, anchor layout.Rect) error {
 	e.lock()
 	defer e.unlock()
+	var content layout.Rect
 	if window != "" {
 		w := e.winByKeyLocked(window)
 		if w == nil || e.opts.Headless {
 			return nil
 		}
-		// The platform places a preview by the main window's content
-		// coordinates.
-		main, at := e.p.ContentFrame(), w.content()
-		anchor.X += at.X - main.X
-		anchor.Y += at.Y - main.Y
+		content = w.content()
 	}
 	if !e.cfg.Settings.LivePreviews {
 		return nil
@@ -1075,6 +1113,7 @@ func (e *Engine) ShowWindowPreview(window, itemID string, anchor layout.Rect) er
 	default:
 		return nil
 	}
+	target.Content = content
 	_ = e.p.ShowPreview(target, anchor)
 	return nil
 }

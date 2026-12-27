@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"cmp"
 	"errors"
 	"maps"
 	"slices"
@@ -97,6 +98,9 @@ func (e *Engine) chooseSizeClassLocked() {
 	was := e.autoClass
 	if e.autoBelow != below {
 		was = ""
+		for _, w := range e.wins {
+			w.autoClass = ""
+		}
 	}
 	e.autoClass, e.autoBelow = layout.AutoSizeClass(e.contentWidthLocked(), below, was), below
 	for _, w := range e.wins {
@@ -162,7 +166,7 @@ func (e *Engine) displaysLocked() []display {
 
 // displayOfLocked works out the displayed tree and geometry of the tab
 // that a window shows, with a gap between panes, and pane headers for a
-// density in use. A zoom applies only to the current tab.
+// density in use.
 func (e *Engine) displayOfLocked(w *benchWin, gap float64, density string) display {
 	t := e.tabInLocked(w)
 	d := display{win: w, tab: t, class: e.sizeClassInLocked(w), area: e.area, gap: gap}
@@ -188,7 +192,7 @@ func (e *Engine) displayOfLocked(w *benchWin, gap float64, density string) displ
 		shown = e.recentOfLocked(e.shownItemsLocked(t.ItemIDs()))
 	}
 	tree := e.shownTreeLocked(t)
-	if z := e.zoomedLocked(); z != nil && t == e.model.CurrentTab() {
+	if z := e.zoomInLocked(t); z != nil {
 		// A zoomed pane fills the pane area on its own, with its own
 		// sub-tabs (see panes.go).
 		d.root, _, _ = layout.Find(tree, z.ID)
@@ -269,6 +273,7 @@ func (e *Engine) arrangeLocked(o arrangeOpts) {
 		if e.updateHeadersLocked(ds...) {
 			ds = e.displaysLocked()
 		}
+		e.claimLocked(ds)
 		if manage := e.trusted && (!e.benchHidden || o.hidingBench); manage {
 			e.loadRunning()
 			e.noteWindowToolsLocked(false)
@@ -382,7 +387,7 @@ func (e *Engine) planLocked(ds []display, o arrangeOpts) windows.Plan {
 				// stay where they are until they let go (see edges.go).
 				continue
 			}
-			s := e.stackLocked(g, offset)
+			s := e.stackLocked(d.tab, g, offset)
 			if g.node.ID == d.focus && d.win == e.active {
 				focused = append(focused, s)
 				continue
@@ -421,22 +426,100 @@ func (e *Engine) parkScreenLocked() platform.Screen {
 	return e.screen
 }
 
-// stackLocked builds a displayed pane's stack. Its global body is the pane
-// body offset by the content frame's origin.
-func (e *Engine) stackLocked(g paneGeom, offset layout.Rect) windows.Stack {
+// claimLocked works out which of the tabs that Bench's windows show has
+// each item (heldBy). An item can be in several tabs, and two of Bench's
+// windows can show two of them at the same time, but a window or a page can
+// be in only one place. A tab whose pane shows the item has it before one
+// where it's out of sight behind another sub-tab, or where another pane is
+// zoomed. Of two that show it, the active window's has it, then the main
+// window's, then the first display's window's.
+func (e *Engine) claimLocked(ds []display) {
+	e.heldBy = map[string]*Tab{}
+	claim := func(t *Tab, id string) {
+		if id != "" && e.heldBy[id] == nil {
+			e.heldBy[id] = t
+		}
+	}
+	ds = slices.DeleteFunc(slices.Clone(ds), func(d display) bool { return d.tab == nil })
+	slices.SortStableFunc(ds, func(a, b display) int {
+		return cmp.Compare(e.claimOrder(a), e.claimOrder(b))
+	})
+	for _, d := range ds {
+		for _, g := range d.panes {
+			claim(d.tab, g.node.Active)
+		}
+	}
+	for _, d := range ds {
+		for _, g := range d.panes {
+			for _, id := range g.node.Items {
+				claim(d.tab, id)
+			}
+		}
+	}
+	for _, d := range ds {
+		for _, id := range d.tab.ItemIDs() {
+			claim(d.tab, id)
+		}
+	}
+}
+
+// claimOrder returns when a display claims its items, against the others:
+// the active window first, and one whose page hasn't given its pane area
+// yet, where nothing can be docked, last.
+func (e *Engine) claimOrder(d display) int {
+	switch {
+	case d.area.W <= 0 || d.area.H <= 0:
+		return 2
+	case d.win == e.active:
+		return 0
+	}
+	return 1
+}
+
+// whereShownLocked returns the index of the tab that has an item now, and
+// its pane there, for what the user does with its window or page, such as
+// clicking in it, or what happens to it: the tab that has it as Bench last
+// arranged them (claimLocked), if a window of Bench's still shows that tab,
+// or else the current tab, or another that shows, or else the first that
+// holds it. It returns -1 and nil for an item in no tab.
+func (e *Engine) whereShownLocked(id string) (int, *layout.Node) {
+	m := e.model
+	shown := e.shownTabsLocked()
+	if t := e.heldBy[id]; t != nil && slices.Contains(shown, t) {
+		ti := m.IndexOf(t)
+		if p := m.PaneIn(ti, id); p != nil {
+			return ti, p
+		}
+	}
+	if p := m.PaneIn(m.Current, id); p != nil {
+		return m.Current, p
+	}
+	for _, t := range shown {
+		ti := m.IndexOf(t)
+		if p := m.PaneIn(ti, id); p != nil {
+			return ti, p
+		}
+	}
+	return m.Where(id)
+}
+
+// stackLocked builds the stack of a displayed pane of tab t, of the items
+// that t has (claimLocked). Its global body is the pane body offset by the
+// content frame's origin.
+func (e *Engine) stackLocked(t *Tab, g paneGeom, offset layout.Rect) windows.Stack {
 	body := g.body
 	body.X += offset.X
 	body.Y += offset.Y
 	s := windows.Stack{PaneID: g.node.ID, Body: body}
 	for _, id := range g.node.Items {
-		if it := e.model.Items[id]; dockable(it) {
+		if it := e.model.Items[id]; dockable(it) && e.heldBy[id] == t {
 			s.Windows = append(s.Windows, windowOf(it))
 			if it.restore {
 				s.Restore = append(s.Restore, it.WindowID)
 			}
 		}
 	}
-	if active := e.model.Items[g.node.Active]; dockable(active) {
+	if active := e.model.Items[g.node.Active]; dockable(active) && e.heldBy[active.ID] == t {
 		s.Shown = active.WindowID
 	}
 	if e.opts.Headless && len(s.Windows) > 0 {
@@ -688,7 +771,7 @@ func (e *Engine) checkGoneLocked(wid platform.WindowID) {
 	if it == nil || !it.gone {
 		return
 	}
-	ti, _ := e.model.Where(it.ID)
+	ti, _ := e.whereShownLocked(it.ID)
 	_, err := e.p.Window(wid)
 	e.loadRunning()
 	_, running := e.running[strings.ToLower(it.BundleID)]
@@ -769,7 +852,7 @@ func (e *Engine) arrangeWebLocked(ds ...display) {
 			}
 			for _, g := range d.panes {
 				it := e.model.Items[g.node.Active]
-				if _, taken := want[g.node.Active]; it != nil && it.Kind == KindWeb && !it.OwnWindow && !taken {
+				if it != nil && it.Kind == KindWeb && !it.OwnWindow && e.heldBy[it.ID] == d.tab {
 					want[it.ID] = webPlace{frame: webFrame(it, g.body), window: key}
 				}
 			}
@@ -983,13 +1066,13 @@ func (e *Engine) sendFocusTerminal(itemID string, seq uint64) {
 }
 
 // focusWebLocked gives a shown Web item's view the keyboard focus. While
-// Bench is raised its views are hidden, so the focus waits until it's
-// lowered.
+// the window that shows it is raised, its views are hidden, so the focus
+// waits until it's lowered.
 func (e *Engine) focusWebLocked(it *Item) bool {
 	if e.opts.Headless || it.OwnWindow {
 		return false
 	}
-	if e.overlay {
+	if ti, _ := e.whereShownLocked(it.ID); e.raisedInLocked(e.winOfTabLocked(e.model.Tab(ti))) {
 		e.webFocus = it.ID
 		return true
 	}

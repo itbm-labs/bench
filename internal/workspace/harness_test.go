@@ -91,6 +91,8 @@ type recEmitter struct {
 	moves []benchMove
 	// wins holds each ScreenWindows call's windows.
 	wins [][]ScreenWindow
+	// actives are the ActiveWindow calls' arguments.
+	actives []string
 }
 
 // benchMove is a MoveToScreen call: where the shell was to move Bench's
@@ -326,6 +328,19 @@ func (r *recEmitter) ScreenWindows(wins []ScreenWindow) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.wins = append(r.wins, slices.Clone(wins))
+}
+
+func (r *recEmitter) ActiveWindow(key string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.actives = append(r.actives, key)
+}
+
+// activeWindows returns each ActiveWindow call's argument, in turn.
+func (r *recEmitter) activeWindows() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.actives)
 }
 
 // screenWindows returns the windows of the last ScreenWindows call, and

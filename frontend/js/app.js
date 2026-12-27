@@ -93,7 +93,7 @@ function setView(v) {
   // what it drew until it goes.
   if (!own) return;
   store.view = own;
-  settleSwitch(v);
+  settleSwitch(own);
   noteNotices(v);
   update();
   sendDemoWidth(v);
@@ -707,19 +707,17 @@ function commandHere(name, cmd) {
     case 'switch-refused':
     case 'focus-terminal': return true;
     case 'paste-terminal':
-      if (!raw || !(raw.windows || []).length) return true;
-      if (!showsItem(store.view.display, cmd.itemId)) return false;
-      return isActiveWindow() || !showsItem(activeDisplay(), cmd.itemId);
+      return !raw || !(raw.windows || []).length || pasteWindow(cmd.itemId) === WINDOW;
     default: return isActiveWindow();
   }
 }
 
-// activeDisplay returns the tab that the window the user is in shows, as
-// drawn (View.display, or its window's).
-function activeDisplay() {
-  if (!raw || !raw.active) return raw && raw.display;
-  const w = (raw.windows || []).find((x) => x.key === raw.active);
-  return w ? w.display : null;
+// pasteWindow returns the key of the window that types what's dropped on a
+// terminal: the one that the user is in, if it shows the terminal, or else
+// the first that does, so that only one types it.
+function pasteWindow(id) {
+  const showing = [{ key: '', display: raw.display }, ...raw.windows].filter((w) => showsItem(w.display, id)).map((w) => w.key);
+  return showing.includes(raw.active || '') ? raw.active || '' : showing[0];
 }
 
 // showsItem reports whether a tab, as drawn, shows an item in a pane.
@@ -879,6 +877,8 @@ async function boot() {
   try {
     await Promise.all([
       on('bench:state', onState),
+      // The user went to another of Bench's windows (decision 79).
+      on('bench:active', noteActiveWindow),
       on('bench:toast', showToast),
       on('bench:command', runCommand),
       on('term:data', (d) => terminals.write(d)),

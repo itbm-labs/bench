@@ -31,6 +31,8 @@ func TestServiceDelegates(t *testing.T) {
 	}{
 		{"Ready", func(s *Service) error { _, err := s.Ready(); return err }, call{"Ready", nil}},
 		{"SetPaneArea", func(s *Service) error { return s.SetPaneArea(area) }, call{"SetPaneArea", []any{area}}},
+		{"ShowInTab", func(s *Service) error { return s.ShowInTab(2, "w1") }, call{"ShowInTab", []any{2, "w1"}}},
+		{"RearrangeTab", func(s *Service) error { return s.RearrangeTab(2) }, call{"RearrangeTab", []any{2}}},
 		{"SwitchTab", func(s *Service) error { return s.SwitchTab(2) }, call{"SwitchTab", []any{2}}},
 		{"StepTab", func(s *Service) error { return s.StepTab(-1) }, call{"StepTab", []any{-1}}},
 		{"LastTab", func(s *Service) error { return s.LastTab() }, call{"LastTab", nil}},

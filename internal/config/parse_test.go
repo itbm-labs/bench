@@ -464,6 +464,7 @@ func TestParseWrongTypes(t *testing.T) {
 		msg  string
 	}{
 		{"text for a number", "[settings]\ngap = \"8\"\n" + oneTab, where{"", "settings.gap"}, "must be a number, not text (line 2, column 7)"},
+		{"text for a whole number", "[settings]\ndropdown_height = \"half\"\n" + oneTab, where{"", "settings.dropdown_height"}, "must be a whole number, not text"},
 		{"text for true or false", "[settings]\nopen_missing_apps = \"yes\"\n" + oneTab, where{"", "settings.open_missing_apps"}, "must be true or false, not text"},
 		{"number for text", "[settings]\nnew_windows = 3\n" + oneTab, where{"", "settings.new_windows"}, "must be text in quotes, not a number"},
 		{"duration that doesn't parse", "[settings]\nlaunch_timeout = \"soon\"\n" + oneTab, where{"", "settings.launch_timeout"}, `"soon" isn't a duration such as "15s" (line 2, column 18)`},

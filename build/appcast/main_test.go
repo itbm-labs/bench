@@ -162,7 +162,7 @@ func TestAppcastHistory(t *testing.T) {
 	history := `[
 		{"tag_name": "v0.3.0", "body": "The release itself, which GitHub may list already."},
 		{"tag_name": "v0.2.0", "body": "<!-- install -->\r\n## Install\r\n\r\n1. Download Bench.dmg.\r\n<!-- /install -->\r\n\r\n## What's Changed\r\n* Tabs by @itbm\r\n"},
-		{"tag_name": "v0.2.1", "body": "<!-- install -->\n## Install\n<!-- /install -->\n\n## What's Changed\n* Fix focus by @itbm\n\n` + "```" + `\n# not a heading\n` + "```" + `\n"},
+		{"tag_name": "v0.2.1", "body": "<!-- install -->\n## Install\n<!-- /install -->\n\n## What's Changed\n* Fix focus by @itbm\n\n` + "```" + `\n# not a heading\n` + "```" + `\n\n` + "~~~~" + `\n` + "```" + `\n~~~\n# nor is this\n` + "~~~~" + `\n# Next\n"},
 		{"tag_name": "v0.3.0-beta.1", "body": "A pre-release.", "prerelease": true},
 		{"tag_name": "v0.2.5", "body": "A draft.", "draft": true},
 		{"tag_name": "v0.1.5", "body": "<!-- install -->\nOnly the install steps.\n<!-- /install -->\n"},
@@ -197,6 +197,13 @@ func TestAppcastHistory(t *testing.T) {
 ` + "```" + `
 # not a heading
 ` + "```" + `
+
+~~~~
+` + "```" + `
+~~~
+# nor is this
+~~~~
+### Next
 
 ## Bench 0.2.0
 

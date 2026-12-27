@@ -111,6 +111,13 @@ type Emitter interface {
 	// sent once Bench starts, and whenever the windows change. In the
 	// browser preview it does nothing: the demo bar opens each window's page.
 	ScreenWindows(wins []ScreenWindow)
+	// ActiveWindow tells the shell and the pages which window the user is
+	// in, as it changes: a display's window, by its key, or the main
+	// window, for "". It comes before anything that Bench shows in that
+	// window, such as a toast or a dialog, and before BringForward, which
+	// brings that window forward. The View says it too (View.Active), but
+	// waits for other changes.
+	ActiveWindow(key string)
 }
 
 // VSCodeServer is a running `code serve-web` (vscode.Server).
@@ -452,10 +459,10 @@ type Engine struct {
 	headers     map[headerKey]paneHeader
 	headerTimer clock.Timer
 	headerDue   time.Time
-	// zoom is the pane that fills its tab's pane area for now (ZoomPane),
-	// and split the empty pane that SplitPane made for the add dialog to
-	// fill (see panes.go).
-	zoom  paneZoom
+	// zooms is the pane that fills its tab's pane area for now (ZoomPane),
+	// by tab, for the tabs that Bench's windows show, and split the empty
+	// pane that SplitPane made for the add dialog to fill (see panes.go).
+	zooms map[*Tab]string
 	split emptySplit
 	// arranged is the last change that the keys that arrange the panes
 	// made, which the next shares an undo step with (see panekeys.go).
@@ -490,6 +497,13 @@ type Engine struct {
 	away       map[string]bool
 	lastWins   []ScreenWindow
 	winsSent   bool
+	// activeSent is the active window's key, as the shell was last told
+	// (sendActiveLocked).
+	activeSent string
+	// heldBy is the tab that has each item, by item ID, of the tabs that
+	// Bench's windows show, as last arranged: an item in two of them can
+	// be in only one place (claimLocked).
+	heldBy map[string]*Tab
 	// filled is whether Bench's window filled its screen when the screens
 	// were last settled, for it to fill the screen again after they change
 	// (see refillLocked); refillOnShow is set when they changed while the
@@ -1229,12 +1243,16 @@ func (e *Engine) Close() error {
 func (e *Engine) stopTimersLocked() {
 	for _, t := range []clock.Timer{
 		e.stateTimer, e.saveTimer, e.trustTimer, e.screenTimer, e.desktopTimer, e.redockTimer, e.returnTimer, e.updateTimer, e.preloadTimer,
-		e.headerTimer, e.jumpTimer, e.escTimer, e.socketRetry,
+		e.headerTimer, e.jumpTimer, e.socketRetry,
 	} {
 		if t != nil {
 			t.Stop()
 		}
 	}
+	// TermInput sets escTimer without the engine's lock.
+	e.escMu.Lock()
+	e.forgetEscapeLocked()
+	e.escMu.Unlock()
 	e.cancelWaitLocked()
 	e.endHoldLocked(false)
 	e.stopEdgeLocked()
@@ -1452,5 +1470,6 @@ func (NopEmitter) Quit()                                  {}
 func (NopEmitter) Relaunch()                              {}
 func (NopEmitter) Appearance(string)                      {}
 func (NopEmitter) ScreenWindows([]ScreenWindow)           {}
+func (NopEmitter) ActiveWindow(string)                    {}
 
 func (NopEmitter) CheckShortcuts(map[string]string) []ShortcutView { return nil }

@@ -61,9 +61,7 @@ func (e *Engine) BrowseToAdd(paneID string) (BrowseResult, error) {
 	// The panel has the keyboard, so it isn't given back to the window that
 	// had it before the jump palette opened (refocusAfterJumpLocked).
 	e.jump = jumpNote{}
-	if e.overlay {
-		e.setOverlayLocked(false)
-	}
+	e.lowerLocked()
 	start := e.browseDir
 	e.unlock()
 	if start == "" {

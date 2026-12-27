@@ -270,7 +270,7 @@ func parseArgs(fs *flag.FlagSet, args []string) ([]string, error) {
 		}
 		left := fs.Args()
 		// flag stops at the first argument, or just after "--".
-		if consumed := len(args) - len(left); consumed > 0 && args[consumed-1] == "--" {
+		if endsFlags(fs, args[:len(args)-len(left)]) {
 			return append(rest, left...), nil
 		}
 		if len(left) == 0 {
@@ -279,6 +279,28 @@ func parseArgs(fs *flag.FlagSet, args []string) ([]string, error) {
 		rest = append(rest, left[0])
 		args = left[1:]
 	}
+}
+
+// endsFlags reports whether args, flags and their values that fs has parsed,
+// end with the "--" that ends the flags, not with one that's a flag's value.
+func endsFlags(fs *flag.FlagSet, args []string) bool {
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--" {
+			return true
+		}
+		name := strings.TrimLeft(args[i], "-")
+		if strings.Contains(name, "=") {
+			continue
+		}
+		f := fs.Lookup(name)
+		if f == nil {
+			return false
+		}
+		if b, ok := f.Value.(interface{ IsBoolFlag() bool }); !ok || !b.IsBoolFlag() {
+			i++ // Its value.
+		}
+	}
+	return false
 }
 
 // usageError is a mistake in how a command was run.

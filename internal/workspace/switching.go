@@ -14,6 +14,8 @@ import (
 type switchOpts struct {
 	// focus focuses the tab's focused pane afterwards.
 	focus bool
+	// showOtherTabs is arrangeOpts' showOtherTabs.
+	showOtherTabs bool
 	// done is closed when the switch has finished waiting for apps.
 	done chan struct{}
 }
@@ -71,7 +73,7 @@ func (e *Engine) switchLocked(i int, o switchOpts) {
 		e.waitGen++
 		e.wait = &waitState{gen: e.waitGen, tab: t, start: e.clk.Now(), opened: opened, done: o.done}
 	}
-	e.arrangeLocked(arrangeOpts{hideOtherApps: true, switching: true})
+	e.arrangeLocked(arrangeOpts{hideOtherApps: true, switching: true, showOtherTabs: o.showOtherTabs})
 	focused := false
 	if o.focus {
 		// What the focused pane shows is in use now, as if chosen, for the

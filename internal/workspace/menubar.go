@@ -228,6 +228,7 @@ func (m MenuBar) same(o MenuBar) bool {
 // menuBarLocked returns what the menu bar item and the app menu show now,
 // with v, the view as built now, for the Pane menu.
 func (e *Engine) menuBarLocked(v View) MenuBar {
+	current, shown := shownTab(v)
 	bindings, _ := shortcuts.Bindings(e.cfg.Shortcuts)
 	tabKeys := byTab(bindings, shortcuts.ActionTab)
 	sendKeys := byTab(bindings, shortcuts.ActionSendToTab)
@@ -242,7 +243,7 @@ func (e *Engine) menuBarLocked(v View) MenuBar {
 	}
 	m := MenuBar{
 		Show: e.cfg.Settings.MenuBar, Current: e.model.Current, LastTab: v.LastTab, Tabs: make([]MenuBarTab, len(e.model.Tabs)),
-		Jump: jump, Mode: string(e.model.Mode), Zoomed: e.zoomedLocked() != nil, Keys: v.Keys, Pane: menuPane(v), Arrange: v.Display.Arrange,
+		Jump: jump, Mode: string(e.model.Mode), Zoomed: e.zoomedLocked() != nil, Keys: v.Keys, Pane: menuPane(v, current, shown), Arrange: shown.Arrange,
 		AddFront: v.Front != "", BackToBench: e.keyPopOut != "" && e.model.IsFloating(e.keyPopOut),
 	}
 	if len(v.ClosedTabs) > 0 {
@@ -292,11 +293,22 @@ func byTab(bindings []shortcuts.Binding, action string) [9]shortcuts.Binding {
 	return out
 }
 
+// shownTab returns the tab that the active window shows, by its index, and
+// what that window shows: the main window's, or a display's window's.
+func shownTab(v View) (int, DisplayView) {
+	for _, w := range v.Windows {
+		if w.Key == v.Active {
+			return w.Current, w.Display
+		}
+	}
+	return v.Current, v.Display
+}
+
 // menuPane returns what the Pane menu needs to know about the focused pane
-// of a view, as the frontend reads it: the item its display shows there,
-// and what can be done with the pane.
-func menuPane(v View) MenuBarPane {
-	d := v.Display
+// of the tab that the active window shows (shownTab), as the frontend reads
+// it: the item its display d shows there, and what can be done with the
+// pane.
+func menuPane(v View, current int, d DisplayView) MenuBarPane {
 	p := MenuBarPane{ID: d.Focus}
 	for _, pv := range d.Panes {
 		if pv.ID == d.Focus {
@@ -319,8 +331,8 @@ func menuPane(v View) MenuBarPane {
 	// While a pane is zoomed, the tab's other panes are out of sight, but
 	// still there.
 	panes := len(d.Panes)
-	if d.Zoomed != "" && v.Current >= 0 && v.Current < len(v.Tabs) {
-		panes = v.Tabs[v.Current].Panes
+	if d.Zoomed != "" && current >= 0 && current < len(v.Tabs) {
+		panes = v.Tabs[current].Panes
 	}
 	p.CanSplit = p.Item != "" && d.SplitsDisabled == ""
 	p.SideBySide = p.Item != "" && d.SplitsDisabled != ""

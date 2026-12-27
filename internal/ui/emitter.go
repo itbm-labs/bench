@@ -16,6 +16,7 @@ import (
 // Event names, as docs/architecture.md lists them.
 const (
 	eventState    = "bench:state"
+	eventActive   = "bench:active"
 	eventToast    = "bench:toast"
 	eventCommand  = "bench:command"
 	eventTermData = "term:data"
@@ -337,6 +338,17 @@ func (em *emitter) ScreenWindows(wins []workspace.ScreenWindow) {
 		return
 	}
 	em.shell.screenWindows(wins)
+}
+
+// ActiveWindow notes the window that the user is in, for bringForward, and
+// sends a bench:active event with its key, for the window's page to take the
+// commands and toasts that follow (decision 79).
+func (em *emitter) ActiveWindow(key string) {
+	if em.closed.Load() {
+		return
+	}
+	em.shell.setActiveWindow(key)
+	em.emit(eventActive, key)
 }
 
 // Appearance gives Bench's windows the appearance setting, which their

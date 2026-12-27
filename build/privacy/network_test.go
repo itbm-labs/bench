@@ -147,6 +147,8 @@ var allowed = []struct {
 	{"internal/icons/page.go", []string{"http.Client", "http.NewRequestWithContext"},
 		"Fetches a Web item's page icon from the address that the page names, or from /favicon.ico on the page's site, " +
 			"without cookies, so that its tile can show the icon (decision 51). Bench serves the icon to the frontend itself."},
+	{"internal/icons/local.go", []string{"net.Dialer", "net.DefaultResolver", "http.Transport", "http.DefaultTransport"},
+		"Makes the connections for the fetches of page icons above, looking up the page's host first, and refuses those to this Mac or the local network for a page on the internet."},
 	{"internal/icons/pages.go", []string{"http.Client"},
 		"Keeps the client from icons.NewClient, for the fetches of page icons above."},
 	{"internal/vscode/vscode.go", []string{"net.Listen"},

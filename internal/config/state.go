@@ -142,7 +142,14 @@ const keptBad = 3
 // if move isn't set. First, the copies set aside before move along:
 // state.json.bad.1 to state.json.bad.2, replacing it, and state.json.bad to
 // state.json.bad.1.
+//
+// It reads the file first, so that one that has gone, or that can't be
+// read, doesn't push the oldest copy out for nothing.
 func setAside(path string, move bool) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
 	bad := path + ".bad"
 	for i := keptBad - 1; i > 0; i-- {
 		from := bad
@@ -155,10 +162,6 @@ func setAside(path string, move bool) error {
 	}
 	if move {
 		return os.Rename(path, bad)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return err
 	}
 	perm := os.FileMode(filePerm)
 	if info, err := os.Stat(path); err == nil {

@@ -18,12 +18,6 @@ import (
 // are. It isn't saved itself, since it's meant for a moment: Bench always
 // starts with every pane shown.
 
-// paneZoom is the pane that fills its tab's pane area (ZoomPane), or none.
-type paneZoom struct {
-	tab  *Tab
-	pane string
-}
-
 // emptySplit is the empty pane that SplitPane made for the add dialog to
 // fill, with its tab as it was before (before, preset, and focus) and just
 // after (after), so that CancelSplit can put it back as it was.
@@ -36,31 +30,46 @@ type emptySplit struct {
 	focus  string
 }
 
-// zoomedLocked returns the pane of the current tab that's zoomed, or nil. A
-// zoom ends once it no longer applies, and is forgotten: when the tab isn't
-// current any more, when another pane is focused, by any means, or the
-// pane has gone, when the tab has only that pane left, and when the tab is
-// shown in the "tabs" view, which shows one pane anyway.
+// zoomedLocked returns the pane of the current tab that's zoomed, or nil
+// (see zoomInLocked).
 func (e *Engine) zoomedLocked() *layout.Node {
-	if e.zoom.pane == "" {
+	return e.zoomInLocked(e.model.CurrentTab())
+}
+
+// zoomInLocked returns the pane of a tab that's zoomed, or nil. A zoom ends
+// once it no longer applies, and is forgotten: when no window of Bench's
+// shows the tab any more (placeTabsLocked), when another pane is focused,
+// by any means, or the pane has gone, when the tab has only that pane
+// left, and when the tab is shown in the "tabs" view, which shows one pane
+// anyway. Going to another of Bench's windows leaves it as it is.
+func (e *Engine) zoomInLocked(t *Tab) *layout.Node {
+	pane := e.zooms[t]
+	if t == nil || pane == "" {
 		return nil
 	}
-	t := e.model.CurrentTab()
 	var p *layout.Node
-	if t != nil && t == e.zoom.tab && t.Focus == e.zoom.pane && len(t.Leaves()) > 1 && !e.isTabsView(t) {
-		p = t.Pane(e.zoom.pane)
+	if t.Focus == pane && len(t.Leaves()) > 1 && !e.isTabsView(t) {
+		p = t.Pane(pane)
 	}
 	if p == nil {
-		e.zoom = paneZoom{}
+		delete(e.zooms, t)
 	}
 	return p
 }
 
-// endZoomLocked forgets the zoom, if there is one, and reports whether there
-// was.
+// setZoomLocked zooms a pane of a tab.
+func (e *Engine) setZoomLocked(t *Tab, pane string) {
+	if e.zooms == nil {
+		e.zooms = map[*Tab]string{}
+	}
+	e.zooms[t] = pane
+}
+
+// endZoomLocked forgets the current tab's zoom, if there is one, and
+// reports whether there was.
 func (e *Engine) endZoomLocked() bool {
 	zoomed := e.zoomedLocked() != nil
-	e.zoom = paneZoom{}
+	delete(e.zooms, e.model.CurrentTab())
 	return zoomed
 }
 
@@ -80,7 +89,7 @@ func (e *Engine) unshownStacksLocked(d display) []windows.Stack {
 		}
 		s := windows.Stack{PaneID: p.ID}
 		for _, id := range p.Items {
-			if it := e.model.Items[id]; dockable(it) {
+			if it := e.model.Items[id]; dockable(it) && e.heldBy[id] == d.tab {
 				s.Windows = append(s.Windows, windowOf(it))
 			}
 		}
@@ -125,7 +134,7 @@ func (e *Engine) zoomPaneLocked(paneID string) error {
 		return nil
 	}
 	e.model.FocusPane(t, p)
-	e.zoom = paneZoom{tab: t, pane: p.ID}
+	e.setZoomLocked(t, p.ID)
 	e.arrangeLocked(arrangeOpts{})
 	e.focusShownLocked()
 	e.changed()

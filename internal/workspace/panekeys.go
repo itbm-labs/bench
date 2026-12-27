@@ -138,7 +138,7 @@ func (e *Engine) resizeLocked(t *Tab, step float64) (*layout.Node, []float64, er
 	if e.isTabsView(t) {
 		return nil, nil, errArrangeTabsView
 	}
-	if e.zoomedLocked() != nil {
+	if e.zoomInLocked(t) != nil {
 		return nil, nil, errResizeZoomed
 	}
 	p := t.FocusedPane()

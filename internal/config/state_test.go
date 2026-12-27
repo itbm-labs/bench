@@ -529,6 +529,18 @@ func TestLoadStateKeepsThreeCopies(t *testing.T) {
 	if readFile(t, filepath.Join(dir, BadState)) != readFile(t, path) || readFile(t, filepath.Join(dir, BadState+".2")) != files[2] {
 		t.Errorf("SetAsideCopy didn't keep a copy and move the others along")
 	}
+
+	// With no state.json, there's nothing to set aside, and the copies stay
+	// as they are.
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetAsideWhole(path); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("SetAsideWhole without a file: %v", err)
+	}
+	if readFile(t, filepath.Join(dir, BadState+".2")) != files[2] {
+		t.Errorf("SetAsideWhole without a file moved the copies along")
+	}
 }
 
 // closedMail is a closed tab, Mail, as Reopen Closed Tab keeps it.

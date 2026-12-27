@@ -413,7 +413,13 @@ func (e *Engine) dropOnNewTab(things []dropped, note string) error {
 	m := e.model
 	name := uniqueTabName(m.Tabs, things[0].name, -1)
 	preset := suggestPreset(len(things))
-	cfg, err := e.draftConfigLocked(-1, name, TabDraft{Preset: preset})
+	draft := TabDraft{Preset: preset}
+	if e.active != nil {
+		// The tab shows in the window that got the drop (decision 79).
+		screen := e.active.screen.Name
+		draft.Screen = &screen
+	}
+	cfg, err := e.draftConfigLocked(-1, name, draft)
 	if err != nil {
 		e.unlock()
 		return err
@@ -426,6 +432,7 @@ func (e *Engine) dropOnNewTab(things []dropped, note string) error {
 		e.unlock()
 		return err
 	}
+	t.Screen = cfg.Tabs[len(cfg.Tabs)-1].Screen
 	panes := t.Leaves()
 	var problems []error
 	for i, d := range things {

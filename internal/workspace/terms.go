@@ -194,7 +194,7 @@ func (e *Engine) applyTermEventLocked(ev termEvent) {
 			e.touch()
 			return
 		}
-		ti, p := e.model.Where(it.ID)
+		ti, p := e.whereShownLocked(it.ID)
 		if e.cfg.Settings.AgentStatus && it.agentEvent > 0 {
 			// The agent's latest event may be in this batch, so that no
 			// View has it: the next View lists the terminal as it was, for

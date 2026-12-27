@@ -297,10 +297,21 @@ func (e *Engine) placeTabsLocked() {
 			}
 		})
 	}
+	for _, w := range gone {
+		// Its page can't acknowledge a terminal's output any more, which
+		// would hold the output back from the other windows.
+		e.terms.DetachView(w.key)
+	}
 	if len(gone) > 0 || len(opened) > 0 {
 		e.windowsChangedLocked(gone, opened)
 	}
+	for t := range e.zooms {
+		if !slices.Contains(e.shownTabsLocked(), t) {
+			delete(e.zooms, t) // A zoom ends as its tab goes out of sight.
+		}
+	}
 	e.sendWindowsLocked()
+	e.sendActiveLocked()
 }
 
 // rememberedTabLocked returns the tab that a display's window shows as it
@@ -435,7 +446,23 @@ func (e *Engine) useWindowLocked(w *benchWin) {
 	}
 	e.model.Current = i
 	e.active = w
+	e.sendActiveLocked()
 	e.changed()
+}
+
+// sendActiveLocked tells the shell and the pages which window is active,
+// when that has changed (Emitter.ActiveWindow).
+func (e *Engine) sendActiveLocked() {
+	key := ""
+	if e.active != nil {
+		key = e.active.key
+	}
+	if key == e.activeSent {
+		return
+	}
+	e.activeSent = key
+	em := e.em
+	e.later(func() { em.ActiveWindow(key) })
 }
 
 // UseWindow makes a window the active one, as the user clicks in it or
@@ -500,6 +527,21 @@ func (e *Engine) SetWindowOverlay(key string, open bool) error {
 	return nil
 }
 
+// lowerLocked lowers every window of Bench's that's raised, for a panel that
+// shows in front of Bench only while it's lowered.
+func (e *Engine) lowerLocked() {
+	if e.mainRaised {
+		e.setOverlayLocked(false)
+	}
+	for _, w := range e.wins {
+		if w.raised {
+			w.raised = false
+			e.p.SetWindowRaised(w.key, false)
+			e.overlayChangedLocked(false)
+		}
+	}
+}
+
 // noteOverlayLocked works out whether any of Bench's windows is raised
 // (overlay), as the main window's raised mode or a display's window's
 // changes: nothing that would focus another app's window happens then
@@ -555,11 +597,9 @@ func (e *Engine) MoveTabToScreen(index int, screen string) error {
 		e.unlock()
 		return nil
 	}
-	if e.winOfTabLocked(t) == nil && len(e.tabsOfLocked(nil)) == 1 {
-		if _, ok := e.tabScreenLocked(&Tab{Screen: to}, e.screens); ok {
-			e.unlock()
-			return errMainKeepsTab
-		}
+	if e.emptiesMainLocked(t, to) {
+		e.unlock()
+		return errMainKeepsTab
 	}
 	step := e.beginUndoLocked()
 	was := e.cfg.Clone()
@@ -592,6 +632,17 @@ func (e *Engine) MoveTabToScreen(index int, screen string) error {
 	}
 	e.em.ActionToast(undoToast(msg, undo))
 	return nil
+}
+
+// emptiesMainLocked reports whether giving tab t the screen setting to
+// would take the main window's last tab away, to another display that's
+// connected.
+func (e *Engine) emptiesMainLocked(t *Tab, to string) bool {
+	if to == t.Screen || !e.windowsAllowedLocked() || e.winOfTabLocked(t) != nil || len(e.tabsOfLocked(nil)) != 1 {
+		return false
+	}
+	_, ok := e.tabScreenLocked(&Tab{Screen: to}, e.screens)
+	return ok
 }
 
 // screenSettingLocked returns the screen setting that a tab gets for a

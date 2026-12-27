@@ -730,8 +730,13 @@ function withSeparators(groups) {
 
 // rearrangeTab arranges tab index again. Go arranges only the current tab,
 // so another tab is switched to first, as is the tab Go has current while
-// a switch to another is on its way (shownCurrent, decision 67).
+// a switch to another is on its way (shownCurrent, decision 67). A tab in
+// another of Bench's windows takes one call (showWindow in palette.js).
 async function rearrangeTab(index) {
+  if (!inThisWindow(store.view.tabs[index])) {
+    act('RearrangeTab', index);
+    return;
+  }
   if (index !== shownCurrent(store.view)) {
     const r = await switchTab(index);
     if (!r.ok) return;

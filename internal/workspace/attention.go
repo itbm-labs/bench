@@ -41,8 +41,8 @@ func noteText(title, body string) string {
 }
 
 // seenLocked reports whether the user can see an item now, with Bench's
-// window shown: the item is what a displayed pane of the current tab shows,
-// while Bench is active, or an app with a window docked in the current tab
+// window shown: the item is what a displayed pane of a tab that shows has,
+// while Bench is active, or an app with a window docked in such a tab
 // is, as when the user types in Zed beside a terminal; or it's in a window
 // of its own, while Bench is active. In the browser preview, whose platform
 // says nothing about the active app, Bench always is. The drop-down is seen
@@ -58,7 +58,7 @@ func (e *Engine) seenLocked(it *Item) bool {
 	if e.model.IsFloating(it.ID) {
 		return it.OwnWindow && active
 	}
-	if !active && !e.inCurrentTabLocked(e.activeApp) {
+	if !active && !e.inShownTabLocked(e.activeApp) {
 		return false
 	}
 	for _, d := range e.displaysLocked() {

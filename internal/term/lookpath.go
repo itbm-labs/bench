@@ -4,6 +4,7 @@ package term
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -56,7 +57,13 @@ func findInShell(name, envShell string, wait time.Duration) string {
 	cmd.Stdin = nil
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = wait
-	out, _ := cmd.Output()
+	out, err := cmd.Output()
+	// The shell can end with what its startup files started still holding
+	// its output open (exec.ErrWaitDelay), and its answer counts then. One
+	// that failed found nothing, whatever it printed.
+	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
+		return ""
+	}
 	// Startup files may print things of their own first: the answer is
 	// the last line.
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")

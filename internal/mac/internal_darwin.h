@@ -221,8 +221,8 @@ BOOL benchBenchPressHeld(void);
 // ---------- Web views (web_darwin.m) ----------
 
 // benchWebAttachContainer puts the web views that exist into a new
-// container, those of the main window's tabs, or of displays' windows that
-// aren't attached. Main thread only.
+// container: those of the main window's tabs, and, hidden, those of
+// displays' windows that aren't attached. Main thread only.
 void benchWebAttachContainer(NSView *container);
 
 // benchWebAttachScreenContainer puts the web views that a display's
@@ -255,6 +255,10 @@ void benchScreenYieldFocusFrom(NSView *view);
 // keyboard focus as it's shown, once the user has gone to another app. Main
 // thread only.
 void benchScreenForgetFocus(void);
+
+// benchScreenForgetFocusIn does so for one display's window, as the focus
+// there goes elsewhere first. Main thread only.
+void benchScreenForgetFocusIn(NSWindow *window);
 
 // benchContainerForWindow returns the view that holds web views in one of
 // Bench's windows: a display's window, by its key, or the main window's

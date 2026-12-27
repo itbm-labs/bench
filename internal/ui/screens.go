@@ -145,7 +145,7 @@ func (s *appShell) openScreenWindow(sw workspace.ScreenWindow) {
 			e.Cancel()
 		}
 	})
-	s.watchDrops(w, "")
+	s.watchDrops(w, "", sw.Key)
 	onceNative(w, func(ns unsafe.Pointer) {
 		s.screenMu.Lock()
 		kept.ns = ns

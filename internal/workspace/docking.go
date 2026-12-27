@@ -60,13 +60,13 @@ type dragState struct {
 	pid    int
 	// pointer is where the pointer is, in global coordinates.
 	pointer platform.Point
-	// restPane is the pane the pointer rests on, restAt where it came to
+	// restPane is the pane the pointer rests on (dropTarget.place), restAt where it came to
 	// rest, and restTimer arms the pane once it has rested for dropRest.
 	restPane  string
 	restAt    platform.Point
 	restTimer clock.Timer
 	// pane and zone are the drop's target once the pointer has rested on
-	// a pane: pane is "" until then.
+	// a pane (dropTarget.place): pane is "" until then.
 	pane string
 	zone layout.Zone
 	// timeout ends the drag if nothing is heard of it for dragTimeout.
@@ -84,6 +84,16 @@ type dropTarget struct {
 	// for the main window, and tab the tab that it shows.
 	win *benchWin
 	tab *Tab
+}
+
+// place names the pane, with its window: two of Bench's windows that show
+// tabs in the "tabs" view both have a layout.CompactPaneID.
+func (t dropTarget) place() string {
+	key := ""
+	if t.win != nil {
+		key = t.win.key
+	}
+	return key + "/" + t.pane
 }
 
 // noteFrontLocked records the window in front, which View.Front shows if
@@ -352,14 +362,14 @@ func (e *Engine) onWindowDragged(ev platform.Event) {
 	case !ok:
 		e.disarmLocked(d)
 		e.stopRestLocked(d)
-	case target.pane == d.pane:
+	case target.place() == d.pane:
 		if target.zone != d.zone {
 			d.zone = target.zone
 			e.p.ShowDropGuide(target.guide)
 		}
 	default:
 		e.disarmLocked(d)
-		e.restLocked(d, target.pane, ev.Pointer)
+		e.restLocked(d, target.place(), ev.Pointer)
 	}
 }
 
@@ -400,10 +410,10 @@ func (e *Engine) stopRestLocked(d *dragState) {
 // shows the drop guide over it.
 func (e *Engine) armLocked(d *dragState) {
 	target, ok := e.dropTargetAtLocked(d.key, d.pointer)
-	if !ok || target.pane != d.restPane || !e.dockableLocked(d) {
+	if !ok || target.place() != d.restPane || !e.dockableLocked(d) {
 		return
 	}
-	d.pane, d.zone = target.pane, target.zone
+	d.pane, d.zone = target.place(), target.zone
 	e.p.ShowDropGuide(target.guide)
 }
 
@@ -467,7 +477,7 @@ func (e *Engine) onWindowDropped(ev platform.Event) {
 		return
 	}
 	target, ok := e.dropTargetAtLocked(key, ev.Pointer)
-	if !ok || target.pane != armed || !e.dockableLocked(d) {
+	if !ok || target.place() != armed || !e.dockableLocked(d) {
 		return
 	}
 	// The user is in the window that they dropped it on now.

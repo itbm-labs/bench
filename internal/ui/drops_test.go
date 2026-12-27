@@ -40,6 +40,10 @@ func TestDropRefusalShowsWhereItWasDropped(t *testing.T) {
 			got = append(got, target, paths)
 			return answer
 		},
+		useWindow: func(key string) error {
+			got = append(got, "use "+key)
+			return nil
+		},
 		toast:   func(message string) { got = append(got, "toast: "+message) },
 		command: func(c workspace.Command) { got = append(got, c) },
 	}
@@ -47,18 +51,21 @@ func TestDropRefusalShowsWhereItWasDropped(t *testing.T) {
 	target := workspace.DropTarget{Kind: workspace.DropTerminal, Item: "w4"}
 	paths := []string{"/tmp/a b"}
 
-	s.dropped("w4", on, paths)
+	s.dropped("w4", "", on, paths)
 	if want := []any{target, paths}; !reflect.DeepEqual(got, want) {
 		t.Errorf("a drop taken: %v, want %v", got, want)
 	}
 	got, answer = nil, refuse
-	s.dropped("w4", on, paths)
+	s.dropped("w4", "", on, paths)
 	if want := []any{target, paths, workspace.Command{Name: "drop-refused", ItemID: "w4", Text: refuse.Error()}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("a drop refused on a terminal's window: %v, want %v", got, want)
 	}
 	got = nil
-	s.dropped("", on, paths)
-	if want := []any{target, paths, "toast: " + refuse.Error()}; !reflect.DeepEqual(got, want) {
-		t.Errorf("a drop refused on Bench's window: %v, want %v", got, want)
+	for _, window := range []string{"", "display-2"} {
+		got = nil
+		s.dropped("", window, on, paths)
+		if want := []any{"use " + window, target, paths, "toast: " + refuse.Error()}; !reflect.DeepEqual(got, want) {
+			t.Errorf("a drop refused on Bench's window %q: %v, want %v", window, got, want)
+		}
 	}
 }

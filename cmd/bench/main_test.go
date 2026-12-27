@@ -426,6 +426,8 @@ func TestArgumentErrors(t *testing.T) {
 		{"unknown command", []string{"frobnicate"}, 2, "", `there's no command "frobnicate"`},
 		{"layout without a size", []string{"layout"}, 2, "", "give a positive --width and --height"},
 		{"layout with a bad width", []string{"layout", "--width", "wide", "--height", "9"}, 2, "", "invalid value"},
+		{"layout without end", []string{"layout", "--width", "Inf", "--height", "9"}, 2, "", "give a positive --width and --height"},
+		{"layout from no number", []string{"layout", "--width", "9", "--height", "9", "--y", "NaN"}, 2, "", "give --y in points"},
 		{"layout with an argument", []string{"layout", "--width", "9", "--height", "9", "Code"}, 2, "", `unexpected argument "Code"`},
 		{"arrange without a tab", []string{"arrange"}, 2, "", "name one tab"},
 		{"arrange with two tabs", []string{"arrange", "Code", "Comms"}, 2, "", "name one tab"},
@@ -473,6 +475,9 @@ func TestParseArgs(t *testing.T) {
 		{[]string{"Code", "Comms"}, []string{"Code", "Comms"}, ""},
 		{[]string{"--", "--config"}, []string{"--config"}, ""},
 		{[]string{"Code", "--", "-x"}, []string{"Code", "-x"}, ""},
+		// A flag's value can be --, which then ends nothing.
+		{[]string{"--config", "--", "Code", "--config=x.toml"}, []string{"Code"}, "x.toml"},
+		{[]string{"--config", "--", "--", "--config"}, []string{"--config"}, "--"},
 		{nil, nil, ""},
 	}
 	for _, tt := range tests {

@@ -303,6 +303,7 @@ var tomlTypeWords = map[string]string{
 var goTypeWords = map[string]string{
 	"string":            "text in quotes",
 	"float64":           "a number",
+	"int":               "a whole number",
 	"bool":              "true or false",
 	"*bool":             "true or false",
 	"config.Duration":   "a duration in quotes, such as \"15s\"",

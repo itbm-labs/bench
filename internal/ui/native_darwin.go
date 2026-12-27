@@ -22,7 +22,8 @@ func linkOpener(app *application.App) func(address string) error {
 
 // folderChooser returns what shows the folder picker for the add dialog's
 // New terminal… form and Settings ▸ Launchers: macOS's open panel, for
-// folders only, as a sheet on window, Bench's main window, once it has one.
+// folders only, as a sheet on window, the one of Bench's windows that the
+// user is in, once it has one.
 // A sheet stays with Bench's window, which is raised while a dialog is
 // open, rather than going behind the windows docked in front of it. It
 // waits for the user, off the main thread, and returns "" if they cancel.

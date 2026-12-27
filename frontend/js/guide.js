@@ -5,6 +5,7 @@
 // (editor.js), and then a few tabs made of the apps that are installed
 // (StarterTabs); then four tips. Help ▸ Show Welcome Guide opens it again.
 
+import { WINDOW } from './bridge.js';
 import { act, closeOverlay, isDemo, showOverlay, store, update } from './state.js';
 import { anyColoured, esc, fmt, ICONS, joinNames, keysOf, LAYOUT_MODES, tabDot } from './util.js';
 import { GRIP } from './dialogs.js';
@@ -125,10 +126,11 @@ export function showGuide() {
 }
 
 // maybeOpenGuide opens the guide when Go says it's the first run, unless
-// it's been closed already.
+// it's been closed already. Only the main window's page opens it, not a
+// display's window's too (decision 79).
 export function maybeOpenGuide(view) {
   const { ui } = store;
-  if (!view.firstRun || ui.guideClosed || ui.overlay || ui.drag) return;
+  if (WINDOW || !view.firstRun || ui.guideClosed || ui.overlay || ui.drag) return;
   startGuide(view);
 }
 

@@ -164,7 +164,7 @@ func (e *Engine) CloseTerminal(itemID string, dontAsk bool) error {
 		e.unlock()
 		return errGone
 	}
-	ti, _ := e.model.Where(itemID)
+	ti, _ := e.whereShownLocked(itemID)
 	e.removeItemLocked(it)
 	if e.isShownLocked(ti) {
 		e.arrangeLocked(arrangeOpts{})

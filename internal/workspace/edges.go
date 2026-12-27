@@ -176,7 +176,7 @@ func (e *Engine) holdEdgeLocked(it *Item, frame layout.Rect) bool {
 		e.stopEdgeLocked()
 		defer e.arrangeLocked(arrangeOpts{})
 	}
-	ti, _ := e.model.Where(it.ID)
+	ti, _ := e.whereShownLocked(it.ID)
 	ed = &edgeDrag{window: it.WindowID, item: it.ID, tab: e.model.Tab(ti), start: e.clk.Now()}
 	e.edge = ed
 	ed.timer = e.after(edgePoll, func() { e.pollEdgeLocked(ed) })
@@ -385,7 +385,7 @@ func (e *Engine) dockedHereLocked(it *Item) bool {
 	if it.Kind != KindApp || it.WindowID == 0 || it.Undocked || it.minimised || it.Status == StatusFullScreen || e.model.IsFloating(it.ID) {
 		return false
 	}
-	if ti, _ := e.model.Where(it.ID); !e.isShownLocked(ti) {
+	if ti, _ := e.whereShownLocked(it.ID); !e.isShownLocked(ti) {
 		return false
 	}
 	_, ok := e.win.Docked(it.WindowID)
