@@ -29,7 +29,7 @@ const reloadConfigLabel = "Reload config.toml"
 // on GitHub, which Bench Help and Troubleshooting open in the default
 // browser.
 const (
-	helpURL            = "https://github.com/itbm/bench/blob/main/docs/user-guide.md"
+	helpURL            = "https://github.com/itbm-labs/bench/blob/main/docs/user-guide.md"
 	troubleshootingURL = helpURL + "#troubleshooting"
 )
 

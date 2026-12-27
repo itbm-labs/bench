@@ -48,7 +48,7 @@ func (e *Engine) onWindowMinimised(ev platform.Event) {
 		return
 	}
 	focused := e.userMinimisedLocked(it)
-	if ti, _ := e.model.Where(it.ID); e.isShownLocked(ti) {
+	if ti, _ := e.whereShownLocked(it.ID); e.isShownLocked(ti) {
 		e.arrangeLocked(arrangeOpts{})
 		if focused {
 			e.focusShownLocked()
@@ -193,14 +193,14 @@ func showAgain(it *Item) {
 func (e *Engine) restoredLocked(it *Item) {
 	it.minimised = false
 	m := e.model
-	ti, _ := m.Where(it.ID)
+	ti, _ := e.whereShownLocked(it.ID)
 	if !e.isShownLocked(ti) {
 		m.ShowInPane(it.ID, ti)
 		e.changed()
 		return
 	}
 	e.newFocusLocked()
-	m.Show(it.ID)
+	m.ShowIn(it.ID, ti)
 	e.arrangeLocked(arrangeOpts{})
 	e.changed()
 }

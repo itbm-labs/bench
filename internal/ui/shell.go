@@ -358,6 +358,10 @@ type appShell struct {
 	// runs.
 	dropFiles func(target workspace.DropTarget, paths []string) error
 	command   func(c workspace.Command)
+	// useWindow is the engine's UseWindow, which the shell calls before
+	// dropFiles for a drop on a display's window or the main one, to make
+	// it the active one. Set before the app runs.
+	useWindow func(key string) error
 	// screenMu guards screens, the displays' windows, by key, and active,
 	// the key of the window that the user is in, or "" for the main
 	// window. It's never held while waiting for the main thread.
@@ -566,7 +570,7 @@ func (s *appShell) openMain(start workspace.WindowStart, attach, fill func(*appl
 	w.OnWindowEvent(events.Common.WindowDidResize, func(*application.WindowEvent) {
 		s.keepMinimum(w)
 	})
-	s.watchDrops(w, "")
+	s.watchDrops(w, "", "")
 	s.main = w
 }
 
@@ -576,14 +580,16 @@ func (s *appShell) openMain(start workspace.WindowStart, attach, fill func(*appl
 // a data-file-drop-target attribute, whose attributes say what the drop is
 // on (workspace.DropTargetOf), and Wails calls this on a goroutine of its
 // own.
-func (s *appShell) watchDrops(w *application.WebviewWindow, itemID string) {
+// The drop makes window, a display's window's key, or "" for the main
+// window, the one that the user is in (decision 79).
+func (s *appShell) watchDrops(w *application.WebviewWindow, itemID, window string) {
 	w.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
 		ctx := e.Context()
 		var attrs map[string]string
 		if d := ctx.DropTargetDetails(); d != nil {
 			attrs = d.Attributes
 		}
-		s.dropped(itemID, attrs, ctx.DroppedFiles())
+		s.dropped(itemID, window, attrs, ctx.DroppedFiles())
 	})
 }
 
@@ -595,10 +601,17 @@ const refusedDropCommand = "drop-refused"
 // engine, and shows why it refused them, if it did, in the window that got
 // the drop, where the user is looking: a toast in Bench's window, or, for
 // terminal itemID's own window, a popped-out terminal's or the drop-down's,
-// that window's own toast (refusedDropCommand).
-func (s *appShell) dropped(itemID string, attrs map[string]string, paths []string) {
+// that window's own toast (refusedDropCommand). window is the one of
+// Bench's windows that got it, if itemID is "": it becomes the active one
+// first, so that the drop goes to the tab it shows, and the toast shows in
+// it.
+func (s *appShell) dropped(itemID, window string, attrs map[string]string, paths []string) {
 	if s.dropFiles == nil {
 		return
+	}
+	if itemID == "" && s.useWindow != nil {
+		// It fails only once Bench is closing, when the drop does too.
+		_ = s.useWindow(window)
 	}
 	err := s.dropFiles(workspace.DropTargetOf(attrs), paths)
 	switch {
@@ -629,18 +642,27 @@ func (s *appShell) keepMinimum(w *application.WebviewWindow) {
 func (s *appShell) bringForward() {
 	if w := s.activeScreenWindow(); w != nil {
 		application.InvokeAsync(s.app.Show)
-		w.Show()
-		w.Focus()
+		showWindow(w)
 		return
 	}
+	if s.main != nil {
+		s.showMain()
+	}
+}
+
+// showMain shows Bench's main window and activates the app.
+func (s *appShell) showMain() {
 	w := s.main
-	if w == nil {
-		return
-	}
 	// App.Show calls AppKit directly, so it must run on the main thread;
 	// global shortcuts and the engine call this from other goroutines. The
 	// window methods below hop to the main thread themselves.
 	application.InvokeAsync(s.app.Show)
+	showWindow(w)
+}
+
+// showWindow shows a window, out of the Dock if it's minimised there, and
+// gives it the keyboard.
+func showWindow(w *application.WebviewWindow) {
 	if w.IsMinimised() {
 		w.UnMinimise()
 	}
@@ -659,7 +681,9 @@ func (s *appShell) reopen() {
 		return
 	}
 	if !w.IsVisible() || w.IsMinimised() {
-		s.bringForward()
+		// Not bringForward, which shows a display's window if the user is
+		// in one.
+		s.showMain()
 	}
 }
 
@@ -735,7 +759,7 @@ func (s *appShell) popOutTerminal(itemID, title string) error {
 	w.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
 		s.terminalClosing(itemID, w)
 	})
-	s.watchDrops(w, itemID)
+	s.watchDrops(w, itemID, "")
 	// As for the main window (openMain), whichever event comes first once
 	// the window has an NSWindow tags it.
 	onceNative(w, func(ns unsafe.Pointer) {
@@ -864,7 +888,7 @@ func (s *appShell) showDropdown(itemID, title string, height int) error {
 	w.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) {
 		s.terminalClosing(itemID, w)
 	})
-	s.watchDrops(w, itemID)
+	s.watchDrops(w, itemID, "")
 	// The window is hidden, so its page loading the Wails runtime is what
 	// gives it its NSWindow.
 	onceNative(w, func(ns unsafe.Pointer) { s.dropdownReady(d, ns) })

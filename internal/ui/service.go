@@ -44,6 +44,8 @@ type bound interface {
 	ReadyWindow(key string) (workspace.View, error)
 	SetPaneArea(area layout.Rect) error
 	SwitchTab(index int) error
+	ShowInTab(tab int, itemID string) error
+	RearrangeTab(tab int) error
 	StepTab(step int) error
 	LastTab() error
 	StepHold(step int) error
@@ -229,6 +231,17 @@ func (s *Service) Ready() (workspace.View, error) {
 // measures it.
 func (s *Service) SetPaneArea(area layout.Rect) error {
 	return s.call(func(e bound) error { return e.SetPaneArea(area) })
+}
+
+// ShowInTab switches to the tab at index and shows an item in its pane
+// there.
+func (s *Service) ShowInTab(tab int, itemID string) error {
+	return s.call(func(e bound) error { return e.ShowInTab(tab, itemID) })
+}
+
+// RearrangeTab switches to the tab at index and arranges it again.
+func (s *Service) RearrangeTab(tab int) error {
+	return s.call(func(e bound) error { return e.RearrangeTab(tab) })
 }
 
 // SwitchTab switches to the tab at index.

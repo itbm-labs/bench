@@ -468,6 +468,30 @@ func TestTurningHideOtherTabsOffShowsWhatItHid(t *testing.T) {
 	}
 }
 
+// TestReloadThatSwitchesTabsShowsWhatHideOtherTabsHid checks that turning
+// hide_other_tabs off in config.toml puts back what it hid, though the same
+// reload takes the current tab away.
+func TestReloadThatSwitchesTabsShowsWhatHideOtherTabsHid(t *testing.T) {
+	h := newHarness(t, setup{})
+	mustOK(t, h.e.SwitchTab(1))
+	mustOK(t, h.e.MoveItemToTab("w18", 1))
+	mustOK(t, h.e.SwitchTab(0))
+	if !h.p.IsHidden(obsidianID) {
+		t.Fatal("Research's windows should be out of sight")
+	}
+	h.e.lock()
+	old, cfg := h.e.cfg, h.e.cfg.Clone()
+	cfg.Settings.HideOtherTabs = false
+	cfg.Tabs = cfg.Tabs[1:]
+	h.e.cfg = cfg
+	h.e.applyConfigLocked(old, cfg, true)
+	h.e.unlock()
+	h.settle()
+	if h.p.IsHidden(obsidianID) {
+		t.Error("Obsidian is still hidden")
+	}
+}
+
 func TestStackViewSplitsSideBySide(t *testing.T) {
 	h := newHarness(t, setup{screen: laptop})
 	mustOK(t, h.e.SwitchTab(1))

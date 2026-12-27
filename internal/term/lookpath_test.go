@@ -62,6 +62,11 @@ func TestFindInShellTakesTheLastLine(t *testing.T) {
 	if got := findInShell("tool", shell, 5*time.Second); got != tool {
 		t.Errorf("findInShell = %q, want the last line, %q", got, tool)
 	}
+	// A shell that fails has found nothing, whatever its startup printed.
+	failed := writeProgram(t, dir, "failed-shell", "echo '"+tool+"'\nexit 1\n")
+	if got := findInShell("tool", failed, 5*time.Second); got != "" {
+		t.Errorf("findInShell of a shell that failed = %q, want none", got)
+	}
 	// An answer that isn't a program's path, such as an alias's, is none.
 	alias := writeProgram(t, dir, "alias-shell", "echo \"alias tool='ls -l'\"\n")
 	if got := findInShell("tool", alias, 5*time.Second); got != "" {

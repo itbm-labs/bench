@@ -41,12 +41,13 @@ type covering struct {
 	others bool
 }
 
-// hideCoveringLocked puts out of sight what covers Bench's content area as
+// hideCoveringLocked puts out of sight what covers Bench's content area, or
+// that of one of its windows on other displays, as
 // Bench comes forward, unless covering_windows is "leave": for each app
 // with a window that isn't in a tab over it, the app, or, if the app has
 // other windows to keep showing, those windows (see coveringLocked). It
-// leaves alone an app with windows docked in the current tab, or in the
-// main window's while the user is in another display's window, or popped out,
+// leaves alone an app with windows docked in a tab that shows, in the main
+// window or a display's window (decision 79), or popped out,
 // and the browser that the add dialog waits for a web app from (see
 // makingBrowserLocked). Windows that a float rule matches, such as a
 // picture-in-picture window, don't count: they're meant to stay over
@@ -64,13 +65,18 @@ func (e *Engine) hideCoveringLocked() {
 	if content.W <= 0 || content.H <= 0 {
 		return
 	}
+	// Bench's windows on other displays can be covered too (decision 79).
+	frames := []layout.Rect{content}
+	for _, w := range e.wins {
+		frames = append(frames, w.content())
+	}
 	e.loadRunning()
 	keep := map[string]bool{}
 	if browser := e.makingBrowserLocked(); browser != "" {
 		keep[strings.ToLower(browser)] = true
 	}
-	docked := append(e.model.CurrentTab().ItemIDs(), e.model.Floating...)
-	if t := e.tabInLocked(nil); t != nil {
+	docked := slices.Clone(e.model.Floating)
+	for _, t := range e.shownTabsLocked() {
 		docked = append(docked, t.ItemIDs()...)
 	}
 	for _, id := range docked {
@@ -90,7 +96,7 @@ func (e *Engine) hideCoveringLocked() {
 		if !ok || app.Hidden || app.PID == e.ownPID {
 			continue
 		}
-		c := e.coveringLocked(app, content)
+		c := e.coveringLocked(app, frames)
 		if len(c.over) == 0 {
 			continue
 		}
@@ -102,25 +108,28 @@ func (e *Engine) hideCoveringLocked() {
 	}
 }
 
-// coveringLocked reads an app's windows, for what covers a frame (see
+// coveringLocked reads an app's windows, for what covers any of frames (see
 // covering). Windows that are minimised aren't on screen, nor are those
-// that the windows manager has parked, while they're clear of the frame:
+// that the windows manager has parked, while they're clear of the frames:
 // one that something else has put back over it, as macOS can as displays
 // come back, covers it again, and is parked again.
-func (e *Engine) coveringLocked(app platform.App, frame layout.Rect) covering {
+func (e *Engine) coveringLocked(app platform.App, frames []layout.Rect) covering {
+	over := func(w platform.Window) bool {
+		return slices.ContainsFunc(frames, func(f layout.Rect) bool { return platform.Overlaps(w.Frame, f) })
+	}
 	c := covering{app: app}
 	ws, err := e.p.Windows(app)
 	if err != nil {
 		return c
 	}
 	for _, w := range ws {
-		if !w.Standard() || w.Minimised || (e.win.IsParked(w.ID) && !platform.Overlaps(w.Frame, frame)) {
+		if !w.Standard() || w.Minimised || (e.win.IsParked(w.ID) && !over(w)) {
 			continue
 		}
 		_, free := e.unmanaged[w.ID]
 		float, _ := matchRule(e.cfg.Rules, w.BundleID, w.Title)
 		switch {
-		case w.FullScreen || !platform.Overlaps(w.Frame, frame) || (free && float):
+		case w.FullScreen || !over(w) || (free && float):
 			c.others = true
 		case free:
 			c.over = append(c.over, w)

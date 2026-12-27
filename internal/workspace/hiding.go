@@ -45,7 +45,7 @@ func (e *Engine) arrangeWhenOpeningEndsLocked(itemID string, until time.Time) {
 // openingEndedLocked arranges the shown tabs again if an item that Bench
 // was opening its app for in one is hidden now, or else sends the view again.
 func (e *Engine) openingEndedLocked(itemID string) {
-	ti, _ := e.model.Where(itemID)
+	ti, _ := e.whereShownLocked(itemID)
 	if it := e.model.Items[itemID]; e.hiddenLocked(it) && e.isShownLocked(ti) {
 		e.arrangeLocked(arrangeOpts{})
 		return

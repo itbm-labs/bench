@@ -408,7 +408,8 @@ func (r *restorer) restore(rec ParkedWindow, screens []platform.Screen, primary 
 
 // find looks for a recorded window: by ID, if a window with that ID belongs
 // to the same app, or else by bundle ID and exact title, preferring a window
-// that's off screen. It returns false if there's no such window, and an
+// that's off screen. Apps without a bundle ID, such as a program run from a
+// terminal, are told apart by their process. It returns false if there's no such window, and an
 // error if it can't tell: the window is on another desktop, or looking it up
 // by ID failed (such as an app that didn't answer in time) and no window has
 // its title, which may have changed while it was parked.
@@ -424,7 +425,7 @@ func (r *restorer) find(rec ParkedWindow, screens []platform.Screen) (platform.W
 	}
 	var candidates []platform.Window
 	for _, app := range r.runningApps() {
-		if app.BundleID != rec.BundleID {
+		if app.BundleID != rec.BundleID || app.BundleID == "" && app.PID != rec.PID {
 			continue
 		}
 		ws, err := r.p.Windows(app)

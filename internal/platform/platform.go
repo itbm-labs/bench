@@ -139,6 +139,10 @@ type PreviewTarget struct {
 	Window    WindowID `json:"window,omitempty"`
 	WebViewID string   `json:"webView,omitempty"`
 	Title     string   `json:"title"`
+	// Content is the content area, in global coordinates, of the window of
+	// Bench's that asked for the preview, which the anchor is in and the
+	// preview stays inside, or zero for the main window's.
+	Content layout.Rect `json:"content,omitzero"`
 }
 
 // Point is a point in global coordinates.

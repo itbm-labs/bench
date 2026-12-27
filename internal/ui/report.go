@@ -15,7 +15,7 @@ import (
 )
 
 // newIssueURL is where Help ▸ Report a Problem… opens a new issue.
-const newIssueURL = "https://github.com/itbm/bench/issues/new"
+const newIssueURL = "https://github.com/itbm-labs/bench/issues/new"
 
 // Limits on the notices and the reasons for arranging that a report
 // includes (for each of its parts with times), so that its address stays

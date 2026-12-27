@@ -347,7 +347,8 @@ func (e *Engine) CloseItem(itemID string, sure, dontAsk bool) (CloseQuestion, er
 		e.unlock()
 		return q, nil
 	}
-	here := m.PaneIn(m.Current, itemID) != nil
+	at, _ := e.whereShownLocked(itemID)
+	here, shown := m.PaneIn(m.Current, itemID) != nil, e.isShownLocked(at)
 	var msg string
 	undo := 0
 	switch {
@@ -369,18 +370,12 @@ func (e *Engine) CloseItem(itemID string, sure, dontAsk bool) (CloseQuestion, er
 		step := e.beginUndoLocked()
 		step.reopen = e.closedItemLocked(it)
 		e.removeItemLocked(it)
-		if here {
-			e.arrangeLocked(arrangeOpts{})
-			e.focusShownLocked()
-		}
+		e.arrangeClosedLocked(shown, here)
 		undo = e.keepUndoLocked(step, name, "Reopened "+label+".")
 		msg = "Closed " + label + "."
 	default:
 		e.removeItemLocked(it)
-		if here {
-			e.arrangeLocked(arrangeOpts{})
-			e.focusShownLocked()
-		}
+		e.arrangeClosedLocked(shown, here)
 	}
 	e.unlock()
 	if dontAsk {
@@ -561,9 +556,21 @@ func (e *Engine) checkClosedLocked(asked []closingWindow) {
 	e.showStillOpenLocked(open)
 }
 
+// arrangeClosedLocked arranges the tabs that show, as an item of one of
+// them has closed (shown), and focuses what the focused pane shows now, if
+// the item was in the current tab (here).
+func (e *Engine) arrangeClosedLocked(shown, here bool) {
+	if shown || here {
+		e.arrangeLocked(arrangeOpts{})
+	}
+	if here {
+		e.focusShownLocked()
+	}
+}
+
 // showStillOpenLocked shows windows that Bench asked to close that are
 // still open, so that their apps' questions can be seen: one from a closed
-// tab is put back on screen if Bench parked it; one in the current tab is
+// tab is put back on screen if Bench parked it; one in a tab that shows is
 // shown in its pane. The first gets the keyboard, unless Bench is raised.
 func (e *Engine) showStillOpenLocked(open []*Item) {
 	m := e.model
@@ -586,6 +593,11 @@ func (e *Engine) showStillOpenLocked(open []*Item) {
 				shown = true
 			} else {
 				m.ShowInPane(it.ID, m.Current)
+			}
+		default:
+			if ti, _ := e.whereShownLocked(it.ID); e.isShownLocked(ti) {
+				showAgain(it)
+				m.ShowInPane(it.ID, ti)
 			}
 		}
 	}

@@ -353,6 +353,9 @@ func (e *Engine) draftConfigLocked(index int, name string, draft TabDraft) (*con
 	if err != nil {
 		return nil, err
 	}
+	if index >= 0 && e.emptiesMainLocked(e.model.Tab(index), screen) {
+		return nil, errMainKeepsTab
+	}
 	cfg := e.cfg.Clone()
 	if index == -1 {
 		cfg.Tabs = append(cfg.Tabs, config.Tab{Name: name, Layout: draft.Preset, SmallScreens: tidySmall(small), Colour: draft.Colour, Screen: screen})

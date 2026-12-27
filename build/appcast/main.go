@@ -13,8 +13,8 @@
 // sign_update, and signs the appcast with sign_update after it:
 //
 //	go run ./build/appcast -version 0.3.0 -min-system 14.0 \
-//		-url https://github.com/itbm/bench/releases/download/v0.3.0/Bench.dmg \
-//		-link https://github.com/itbm/bench/releases/tag/v0.3.0 \
+//		-url https://github.com/itbm-labs/bench/releases/download/v0.3.0/Bench.dmg \
+//		-link https://github.com/itbm-labs/bench/releases/tag/v0.3.0 \
 //		-archive dist/Bench.dmg -signature <signature> -public-key <key> \
 //		-notes notes.md -history releases.json -o dist/appcast.xml
 //
@@ -265,6 +265,9 @@ func combine(version, notes string, earlier []earlierRelease) string {
 // headingPattern matches a Markdown heading of the kind that starts with #.
 var headingPattern = regexp.MustCompile(`^(#{1,6})([ \t]|$)`)
 
+// fencePattern matches a line that opens or closes a code block.
+var fencePattern = regexp.MustCompile("^[ \\t]*(`{3,}|~{3,})(.*)$")
+
 // clean returns a release's notes for its section: without the install
 // steps that the release workflow puts between <!-- install --> and
 // <!-- /install --> on the release's page, without a heading that only
@@ -273,7 +276,8 @@ var headingPattern = regexp.MustCompile(`^(#{1,6})([ \t]|$)`)
 // start and the end.
 func clean(notes, version string) string {
 	var lines []string
-	skip, fence := false, false
+	skip := false
+	fence := "" // The line of ` or ~ that opened the code block, if in one.
 	for line := range strings.SplitSeq(notes, "\n") {
 		line = strings.TrimSuffix(line, "\r")
 		switch strings.TrimSpace(line) {
@@ -287,10 +291,17 @@ func clean(notes, version string) string {
 		if skip {
 			continue
 		}
-		if t := strings.TrimSpace(line); strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
-			fence = !fence
+		if m := fencePattern.FindStringSubmatch(line); m != nil {
+			switch {
+			case fence == "":
+				fence = m[1]
+			case m[1][0] == fence[0] && len(m[1]) >= len(fence) && strings.TrimSpace(m[2]) == "":
+				// Only a line as long, of the same character and nothing
+				// else, closes a code block.
+				fence = ""
+			}
 		}
-		if !fence {
+		if fence == "" {
 			if m := headingPattern.FindStringSubmatch(line); m != nil {
 				title := strings.TrimSpace(strings.Trim(strings.TrimSpace(line[len(m[1]):]), "#"))
 				if title == "Bench "+version || title == "v"+version || title == version {

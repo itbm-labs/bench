@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"strconv"
 
@@ -35,8 +36,11 @@ var layoutCommand = &command{
 			if len(args) > 0 {
 				return unexpectedArgs(args)
 			}
-			if !(*width > 0) || !(*height > 0) {
+			if !(*width > 0) || !(*height > 0) || math.IsInf(*width, 0) || math.IsInf(*height, 0) {
 				return usageErrorf("give a positive --width and --height in points, such as --width 2560 --height 1415")
+			}
+			if math.IsInf(*y, 0) || math.IsNaN(*y) {
+				return usageErrorf("give --y in points, such as --y 25")
 			}
 			area := layout.Rect{Y: *y, W: *width, H: *height}
 			return printLayout(c, *path, area, *compact)

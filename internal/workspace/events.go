@@ -187,13 +187,13 @@ func (e *Engine) handleWebEvent(ev platform.Event) {
 		// The user clicked in the page, which has the keyboard focus now:
 		// its pane is focused.
 		m := e.model
-		if ti, p := m.Where(it.ID); p != nil && e.isShownLocked(ti) {
+		if ti, p := e.whereShownLocked(it.ID); p != nil && e.isShownLocked(ti) {
 			// The page may be in another of Bench's windows, which the
 			// user is in now (decision 79).
 			e.useWindowLocked(e.winOfTabLocked(m.Tab(ti)))
 			e.newFocusLocked()
 			if t := m.CurrentTab(); t.Focus != p.ID || p.Active != it.ID {
-				m.Show(it.ID)
+				m.ShowIn(it.ID, ti)
 				e.changed()
 			}
 		}
@@ -332,7 +332,7 @@ func (e *Engine) onWindowMoved(ev platform.Event) {
 		}
 		return
 	}
-	if ti, _ := e.model.Where(it.ID); !e.isShownLocked(ti) {
+	if ti, _ := e.whereShownLocked(it.ID); !e.isShownLocked(ti) {
 		return
 	}
 	cur, err := e.p.Window(id)
@@ -547,7 +547,7 @@ func (e *Engine) followFocusLocked(it *Item, ev platform.Event, fresh bool) bool
 	if m.IsFloating(it.ID) {
 		return false
 	}
-	ti, _ := m.Where(it.ID)
+	ti, _ := e.whereShownLocked(it.ID)
 	if ti != m.Current && e.isShownLocked(ti) {
 		// Its tab shows in another of Bench's windows, which the user is
 		// in now (decision 79).
@@ -560,7 +560,7 @@ func (e *Engine) followFocusLocked(it *Item, ev platform.Event, fresh bool) bool
 	// its pane's active item: the "tabs" view's one pane shows whichever
 	// item was shown last.
 	before := e.shownLocked()
-	m.Show(it.ID)
+	m.ShowIn(it.ID, ti)
 	e.newFocusLocked()
 	arrange := fresh || !slices.Equal(before, e.shownLocked())
 	if arrange {
@@ -597,7 +597,7 @@ func (e *Engine) followOtherTabLocked(it *Item, ti int, ev platform.Event) bool 
 	}
 	switch e.cfg.Settings.FollowFocus {
 	case config.FollowSwitchTab:
-		m.Show(it.ID)
+		m.ShowIn(it.ID, ti)
 		e.switchLocked(ti, switchOpts{})
 		return true
 	case config.FollowBringHere:
@@ -768,9 +768,10 @@ func (e *Engine) inTabLocked(bundleID string) bool {
 	return slices.ContainsFunc(e.model.Tabs, func(t *Tab) bool { return e.tabHasAppLocked(t, bundleID) })
 }
 
-// inCurrentTabLocked reports whether an app has a window in the current tab.
-func (e *Engine) inCurrentTabLocked(bundleID string) bool {
-	return e.tabHasAppLocked(e.model.CurrentTab(), bundleID)
+// inShownTabLocked reports whether an app has a window in a tab that one of
+// Bench's windows shows.
+func (e *Engine) inShownTabLocked(bundleID string) bool {
+	return slices.ContainsFunc(e.shownTabsLocked(), func(t *Tab) bool { return e.tabHasAppLocked(t, bundleID) })
 }
 
 // tabHasAppLocked reports whether a tab has a window of an app.
@@ -1016,7 +1017,7 @@ func (e *Engine) findAwayWindowsLocked() bool {
 // bringing Bench forward.
 func (e *Engine) showAnywhereLocked(it *Item) {
 	m := e.model
-	ti, _ := m.Where(it.ID)
+	ti, _ := e.whereShownLocked(it.ID)
 	if ti < 0 {
 		if !m.IsFloating(it.ID) {
 			return
@@ -1042,7 +1043,7 @@ func (e *Engine) showAnywhereLocked(it *Item) {
 		em := e.em
 		e.later(em.BringForward)
 	}
-	m.Show(it.ID)
+	m.ShowIn(it.ID, ti)
 	if ti != m.Current {
 		e.switchLocked(ti, switchOpts{focus: true})
 		return

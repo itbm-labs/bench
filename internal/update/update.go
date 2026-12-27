@@ -146,6 +146,12 @@ func Compare(a, b string) (int, error) {
 	return comparePre(va.pre, vb.pre), nil
 }
 
+// isNumber reports whether a pre-release part is a number: digits only, so
+// that "+1" and "-1" are words.
+func isNumber(part string) bool {
+	return part != "" && strings.Trim(part, "0123456789") == ""
+}
+
 // comparePre compares two versions' pre-release parts: a version without
 // one is newer than the same version with one, and otherwise their parts
 // compare in turn, numbers as numbers and below words, which compare as
@@ -160,15 +166,17 @@ func comparePre(a, b []string) int {
 		return -1
 	}
 	for i := 0; i < len(a) && i < len(b); i++ {
-		na, errA := strconv.Atoi(a[i])
-		nb, errB := strconv.Atoi(b[i])
+		na, nb := isNumber(a[i]), isNumber(b[i])
 		var c int
 		switch {
-		case errA == nil && errB == nil:
-			c = cmp.Compare(na, nb)
-		case errA == nil:
+		case na && nb:
+			// Numbers of any length: without zeros in front, the longer is
+			// the larger.
+			x, y := strings.TrimLeft(a[i], "0"), strings.TrimLeft(b[i], "0")
+			c = cmp.Or(cmp.Compare(len(x), len(y)), strings.Compare(x, y))
+		case na:
 			c = -1
-		case errB == nil:
+		case nb:
 			c = 1
 		default:
 			c = strings.Compare(a[i], b[i])

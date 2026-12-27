@@ -518,7 +518,7 @@ func (e *Engine) applyConfigLocked(old, cfg *config.Config, own bool) {
 		e.noteReloadDroppedLocked(old, st, dropped, wasFloating)
 	}
 	if m.CurrentTab() != current {
-		e.switchLocked(m.Current, switchOpts{focus: true})
+		e.switchLocked(m.Current, switchOpts{focus: true, showOtherTabs: showOthers})
 		return
 	}
 	e.arrangeLocked(arrangeOpts{showOtherTabs: showOthers})

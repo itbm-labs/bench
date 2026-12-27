@@ -435,6 +435,15 @@ func (r *runner) run(app *application.App) error {
 		}
 		return r.native.main
 	}
+	// activeWindow is the one of Bench's windows that the user is in.
+	activeWindow := func() *application.WebviewWindow {
+		if r.native != nil {
+			if w := r.native.activeScreenWindow(); w != nil {
+				return w
+			}
+		}
+		return mainWindow()
+	}
 	// benchWindow is one of Bench's windows: the main window, for "", or a
 	// display's window, by its key (decision 79).
 	benchWindow := func(key string) *application.WebviewWindow {
@@ -459,7 +468,7 @@ func (r *runner) run(app *application.App) error {
 		Version:       r.opts.Version,
 		LatestRelease: latestRelease(r.opts.Version),
 		Updater:       r.opts.Updater,
-		ChooseFolder:  folderChooser(app, mainWindow),
+		ChooseFolder:  folderChooser(app, activeWindow),
 		ShowMenu:      menuShower(app, benchWindow),
 	})
 	if err != nil {
@@ -517,6 +526,7 @@ func (r *runner) setUpNative(keys *shortcutSet) {
 	n.terminalClosed = r.engine.TerminalWindowClosed
 	n.askToCloseTerminal = r.engine.AskToCloseTerminal
 	n.dropFiles = r.engine.DropFiles
+	n.useWindow = r.engine.UseWindow
 	n.command = r.emitter.Command
 	n.tagPopOut = r.opts.TagPopOut
 	n.attachScreen = r.opts.AttachScreen

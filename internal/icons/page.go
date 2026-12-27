@@ -69,7 +69,7 @@ func Candidates(pageURL string, links []Link) []string {
 		size := largestSize(l.Sizes)
 		var rank int
 		switch {
-		case touch:
+		case touch && (size == 0 || size >= Pixels):
 			if size == 0 {
 				size = touchSize
 			}
@@ -154,7 +154,9 @@ func iconAddress(href string) (string, bool) {
 		media, _, _ = strings.Cut(media, ";")
 		media = strings.ToLower(media)
 		if strings.HasPrefix(media, "image/") && media != "image/svg+xml" {
-			return href, true
+			// A # starts a fragment, as in any address.
+			address, _, _ := strings.Cut(href, "#")
+			return address, true
 		}
 	}
 	return "", false
@@ -205,6 +207,11 @@ func dataBytes(address string) ([]byte, error) {
 	if !ok {
 		return nil, ErrNotImage
 	}
+	// Escapes and base64 make an icon's text at most four times its size,
+	// give or take spaces.
+	if len(payload) > 4*MaxBytes {
+		return nil, ErrTooBig
+	}
 	params := strings.Split(header, ";")
 	if media := strings.ToLower(params[0]); media != "" {
 		if t, _, err := mime.ParseMediaType(media); err != nil || !strings.HasPrefix(t, "image/") {
@@ -232,10 +239,12 @@ func dataBytes(address string) ([]byte, error) {
 }
 
 // NewClient returns a client for Fetch: no cookies, at most 5 redirects,
-// each to http or https, and the whole fetch within ten seconds.
+// each to http or https, the whole fetch within ten seconds, and nothing on
+// this Mac or the local network for a page on the internet (guard).
 func NewClient() *http.Client {
 	return &http.Client{
-		Timeout: fetchTimeout,
+		Transport: newGuard(),
+		Timeout:   fetchTimeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 5 {
 				return errors.New("too many redirects")

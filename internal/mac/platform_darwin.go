@@ -1030,8 +1030,8 @@ func (p *Platform) FocusWindowUI(window string) {
 	C.benchFocusScreenWindowUI(ckey)
 }
 
-// ShowPreview shows a live preview of target under anchor (content
-// coordinates). The panel appears once the first frame arrives, so a
+// ShowPreview shows a live preview of target under anchor, in the content
+// coordinates of target.Content, or of the main window without one. The panel appears once the first frame arrives, so a
 // capture that fails shows nothing. It returns an error wrapping
 // platform.ErrNoWindow for a window that doesn't exist, and an error for a
 // window when Bench doesn't have Screen Recording permission (it doesn't
@@ -1039,7 +1039,10 @@ func (p *Platform) FocusWindowUI(window string) {
 // an area) hides by itself when the pointer leaves the sub-tab
 // (previewHoverArea).
 func (p *Platform) ShowPreview(target platform.PreviewTarget, anchor layout.Rect) error {
-	content := p.ContentFrame()
+	content := target.Content
+	if content == (layout.Rect{}) {
+		content = p.ContentFrame()
+	}
 	if content.W <= 0 || content.H <= 0 {
 		return errors.New("showing a preview: Bench has no window")
 	}
