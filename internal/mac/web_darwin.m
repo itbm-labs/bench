@@ -2217,7 +2217,9 @@ void benchWebAttachContainer(NSView *container) {
 		item.webView.autoresizingMask = NSViewNotSizable;
 		[container addSubview:item.webView];
 		item.webView.frame = item.frame;
-		item.webView.hidden = !item.visible;
+		// A page of a display's window that isn't attached waits here,
+		// hidden, for that window.
+		item.webView.hidden = !item.visible || item.windowKey.length > 0;
 		[item reloadAfterCrash];
 	}
 }
@@ -2307,10 +2309,14 @@ void benchWebShow(const char *itemID, const char *name, const char *url, const c
 			return; // It stays in its own window until docked.
 		}
 		NSView *container = benchContainerForWindow(windowKey);
-		if (container == nil) {
-			return; // Shown once its window is attached.
-		}
 		WKWebView *web = item.webView;
+		if (container == nil) {
+			// Shown once its window is attached. Until then it's hidden, as
+			// it may still be in the window that it's moving from.
+			benchYieldFocusFrom(web);
+			web.hidden = YES;
+			return;
+		}
 		if (web.superview != container) {
 			benchYieldFocusFrom(web);
 			[web removeFromSuperview];

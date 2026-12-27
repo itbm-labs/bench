@@ -183,11 +183,18 @@ void benchScreenForgetFocus(void) {
 	}
 }
 
+void benchScreenForgetFocusIn(NSWindow *window) {
+	NSString *key = benchScreenWindowKey(window);
+	if (key != nil) {
+		benchScreenWindows()[key].shownFocus = nil;
+	}
+}
+
 #pragma mark - Attaching and raising
 
 // benchScreenFrame returns a frame in global coordinates (top-left origin,
 // y down, from the primary screen's top left) in AppKit's screen
-// coordinates, up from the primary screen's bottom left.
+// coordinates, up from the primary screen's bottom left. Main thread only.
 static NSRect benchScreenFrame(double x, double y, double w, double h) {
 	NSScreen *primary = [NSScreen screens].firstObject;
 	double primaryHeight = primary != nil ? primary.frame.size.height : 0;
@@ -216,7 +223,6 @@ void benchAttachScreenWindow(void *nsWindow, const char *key, double x, double y
 	}
 	void *pointer = nsWindow;
 	NSString *name = benchString(key);
-	NSRect frame = benchScreenFrame(x, y, w, h);
 	benchOnMain(^{
 		if (benchStopped() || name.length == 0) {
 			return;
@@ -259,6 +265,7 @@ void benchAttachScreenWindow(void *nsWindow, const char *key, double x, double y
 			}];
 		}
 		window.level = benchScreenLevel(sw);
+		NSRect frame = benchScreenFrame(x, y, w, h);
 		if (!NSEqualRects(window.frame, frame)) {
 			[window setFrame:frame display:YES];
 		}
@@ -318,6 +325,10 @@ void benchFocusScreenWindowUI(const char *key) {
 		if (window == nil) {
 			return;
 		}
+		// The UI is to have the focus, so no web view takes it as the window
+		// is lowered, or as it's shown after that.
+		sw.restoreFocus = nil;
+		sw.shownFocus = nil;
 		benchActivateBench();
 		[window makeKeyAndOrderFront:nil];
 		WKWebView *ui = benchFindUIWebView(window);

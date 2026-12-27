@@ -274,6 +274,10 @@ void benchUpdaterStart(int automatic, double interval) {
 		// shown in an alert at startup.
 		if (![updater startUpdater:&error]) {
 			benchUpdateFailed((char *)benchUTF8([NSString stringWithFormat:@"couldn't start Sparkle: %@", error.localizedDescription]));
+			// Check for Updates… then does nothing at once, rather than wait
+			// for an updater that never becomes free.
+			benchSparkle = nil;
+			benchSparkleDelegate = nil;
 		}
 	});
 }
