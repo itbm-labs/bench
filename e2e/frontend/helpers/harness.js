@@ -67,11 +67,12 @@ after(async () => {
 // given, runs with the FakeGo before the page loads, to override methods,
 // and init, if given, is a script that the page runs before its own, as
 // Playwright's addInitScript takes it. With scrollBars, the browser draws
-// scroll bars. It returns { page, fake, close }; close fails if the page
-// had errors.
+// scroll bars. windowKey loads the page of a display's window instead of
+// the main window's (world.windows). It returns { page, fake, close };
+// close fails if the page had errors.
 async function openBench({
   world = defaultWorld(), viewport = { width: 1440, height: 900 }, contextOptions = {}, setup = null, init = null,
-  scrollBars = false,
+  scrollBars = false, windowKey = '',
 } = {}) {
   const [b, s] = await Promise.all([scrollBars ? barsBrowser() : browser(), server()]);
   const context = await b.newContext({ viewport, ...contextOptions });
@@ -84,9 +85,9 @@ async function openBench({
   await fake.attach(page);
   if (setup) setup(fake);
   if (init) await page.addInitScript(init);
-  await page.goto(s.url + '/index.html');
-  await fake.waitForCall('Ready');
-  await fake.waitForCall('SetPaneArea');
+  await page.goto(s.url + '/index.html' + (windowKey ? '?window=' + encodeURIComponent(windowKey) : ''));
+  await fake.waitForCall(windowKey ? 'ReadyWindow' : 'Ready');
+  await fake.waitForCall(windowKey ? 'SetWindowPaneArea' : 'SetPaneArea');
   await page.waitForFunction(() => {
     const v = window.bench && window.bench.store.view;
     return Boolean(v && v.display.area.h > 0 && document.querySelector('.pane'));

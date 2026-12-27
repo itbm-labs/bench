@@ -544,6 +544,15 @@ function lastTabOf(world) {
   return i === world.current ? -1 : i;
 }
 
+// windowView returns a display's window's part of the View.
+function windowView(world, w) {
+  const v = buildView({ ...world, current: w.current, windows: null });
+  return {
+    key: w.key, screen: w.key, current: w.current, display: v.display, sizeClass: v.sizeClass, sizeReason: v.sizeReason,
+    windowWidth: v.windowWidth, density: v.density,
+  };
+}
+
 function buildView(world) {
   const tab = world.tabs[world.current];
   const sw = screenWidthOf(world);
@@ -618,6 +627,9 @@ function buildView(world) {
         colour: t.colour || '',
         root: clone(t.root),
         focus: t.focus,
+        // window is the display's window that shows the tab, for one of
+        // world.windows.
+        ...(t.window ? { window: t.window } : {}),
         apps: ids.map((id) => world.items[id].app).filter((a, k, all) => all.indexOf(a) === k),
         windows: ids.length,
         panes: ps.length,
@@ -634,6 +646,11 @@ function buildView(world) {
       };
     }),
     current: world.current,
+    // windows are the displays' windows, as Go's View.Windows: each of
+    // world.windows' key and current tab, with that tab as its window
+    // draws it. active is the key of the window that the user is in.
+    ...(world.windows && world.windows.length ? { windows: world.windows.map((w) => windowView(world, w)) } : {}),
+    ...(world.active ? { active: world.active } : {}),
     // lastTab is the tab used before the current one, which Go follows as
     // tabs move, and forgets once it's deleted.
     lastTab: lastTabOf(world),

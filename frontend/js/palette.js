@@ -151,8 +151,14 @@ export async function makeWebApp(itemId, paneId) {
 
 // showWindow switches to an item's tab if needed, then shows it in its pane:
 // if the title bar doesn't show it as current (shownCurrent), as while a
-// switch to another tab is on its way (decision 67).
+// switch to another tab is on its way (decision 67). A tab in another of
+// Bench's windows takes one call: after a switch, the user is in that
+// window, and a second call from this one would bring them back (claimWindow).
 async function showWindow(view, tabIndex, paneId, itemId) {
+  if (!inThisWindow(view.tabs[tabIndex])) {
+    await act('ShowInTab', tabIndex, itemId);
+    return;
+  }
   if (tabIndex !== shownCurrent(view)) {
     const r = await switchTab(tabIndex);
     if (!r.ok) return;

@@ -235,6 +235,21 @@ class FakeGo {
     this.changed();
   }
 
+  // mReadyWindow, mSetWindowPaneArea, and mUseWindow are for the page of a
+  // display's window (world.windows, decision 79).
+  mReadyWindow() {
+    return this.view();
+  }
+
+  mSetWindowPaneArea(_key, area) {
+    this.mSetPaneArea(area);
+  }
+
+  mUseWindow(key) {
+    this.world.active = key;
+    this.emit('bench:active', key);
+  }
+
   mSwitchTab(i) {
     if (i < 0 || i >= this.world.tabs.length) throw new Error('There\'s no tab ' + (i + 1) + '.');
     this.switchTo(i);

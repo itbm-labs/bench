@@ -19,7 +19,7 @@ import { SearchAddon } from '../vendor/xterm-addon-search/addon-search.mjs';
 import { WebLinksAddon } from '../vendor/xterm-addon-web-links/addon-web-links.mjs';
 import { call, clipboardText, setClipboardText } from './bridge.js';
 import { act, actLatest, announce, toast } from './state.js';
-import { agentEventLine, agentOf, composing, ICONS, itemOf, sentence } from './util.js';
+import { agentEventLine, agentOf, composing, ICONS, inThisWindow, itemOf, sentence, tabsOf } from './util.js';
 import { setDropTarget } from './drops.js';
 
 // sessions holds each terminal by item ID.
@@ -1081,15 +1081,16 @@ export function hasFocus() {
   return Boolean(el && el.closest && el.closest('.term-host'));
 }
 
-// inTab reports whether an item is in one of view's tabs, as the main
-// window's terminals must be: one that's popped out, or not in a tab, is
-// drawn by its own window or not at all. The browser preview draws the
+// inTab reports whether an item is in one of this window's tabs, as the
+// terminals that it draws must be: one in another window's tabs alone,
+// popped out, or not in a tab, is drawn by that window or its own, or not
+// at all. The browser preview draws the
 // drop-down in the page (DropdownView.InPage), and keeps it while it's
 // out of sight, as its session goes on.
 function inTab(view, id) {
   const it = view && view.items && view.items[id];
   const drop = view && view.dropdown;
-  return Boolean(it) && (it.tab >= 0 || Boolean(drop && drop.inPage && drop.id === id));
+  return Boolean(it) && (tabsOf(it).some((i) => inThisWindow(view.tabs[i])) || Boolean(drop && drop.inPage && drop.id === id));
 }
 
 // hear announces what view says about the terminals that this window

@@ -59,9 +59,11 @@ function mock() {
 // (decision 79).
 export const WINDOW = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('window') || '';
 
-// activeWindow is the window that the user is in, as the last View said
-// (View.active), or as this page last told Go (claimWindow).
+// activeWindow is the window that the user is in, as the last View
+// (View.active) or bench:active event said, or as this page last told Go
+// (claimWindow). claiming is the claim on its way to Go, if any.
 let activeWindow = '';
+let claiming = null;
 
 // PASSIVE are the methods that don't act on the current tab, or that say
 // which window they are for: a page may call them while the user is in
@@ -72,11 +74,12 @@ const PASSIVE = new Set([
   'Ready', 'ReadyWindow', 'UseWindow', 'SetPaneArea', 'SetWindowPaneArea', 'SetOverlay', 'SetWindowOverlay', 'ShowPreview',
   'ShowWindowPreview', 'HidePreview', 'ShowMenu', 'SetDialogSize', 'TermInput', 'TermResize', 'TermSnapshot', 'TermAttach',
   'TermAck', 'TermDetach', 'TermClear', 'PreviewSettings', 'PreviewTree', 'PreviewTabFromWindows', 'CheckShortcuts',
-  'PauseShortcuts', 'AddOptions', 'WebAppChoice', 'ChooseFolder', 'SetDemoScreen', 'SetDemoMonitor', 'SetDemoVoiceOver',
+  'PauseShortcuts', 'WebAppChoice', 'ChooseFolder', 'SetDemoScreen', 'SetDemoMonitor', 'SetDemoVoiceOver',
   'SetDemoWindowTool', 'DemoModifiers', 'DemoToolMoves', 'DemoNotify', 'DemoComeForward',
 ]);
 
-// noteActiveWindow notes which window the user is in, from a View.
+// noteActiveWindow notes which window the user is in, from a View or a
+// bench:active event.
 export function noteActiveWindow(key) {
   activeWindow = key || '';
 }
@@ -87,22 +90,25 @@ export function isActiveWindow() {
 }
 
 // claimWindow makes this page's window the active one, if it isn't, as
-// the user clicks or types in it.
-export async function claimWindow() {
-  if (activeWindow === WINDOW) return;
+// the user clicks or types in it. It resolves once Go has answered, for
+// each caller, so that a call made while another's claim is on its way
+// waits for it too: Go can handle calls out of order.
+export function claimWindow() {
+  if (claiming) return claiming;
+  if (activeWindow === WINDOW) return Promise.resolve();
   activeWindow = WINDOW;
-  try {
-    await callGo('UseWindow', [WINDOW]);
-  } catch {
-    // The window has closed, or Go has gone: the call that follows fails
-    // too, and says so.
-  }
+  // If it fails, the window has closed, or Go has gone: the call that
+  // follows fails too, and says so.
+  claiming = callGo('UseWindow', [WINDOW]).catch(() => {}).then(() => { claiming = null; });
+  return claiming;
 }
 
 // call calls a bound method of ui.Service by name. It resolves with the
-// method's result, or rejects with an Error whose message is Go's.
+// method's result, or rejects with an Error whose message is Go's. With no
+// claim to wait for, the call leaves at once, so that calls leave in the
+// order that they're made.
 export async function call(method, ...args) {
-  if (activeWindow !== WINDOW && !PASSIVE.has(method)) await claimWindow();
+  if ((claiming || activeWindow !== WINDOW) && !PASSIVE.has(method)) await claimWindow();
   return callGo(method, args);
 }
 

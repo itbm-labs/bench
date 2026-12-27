@@ -5,7 +5,7 @@
 
 import { act, actLatest, store, syncOverlay, update } from './state.js';
 import {
-  activeKey, contentPoint, focusKey, RELEASE_WAIT, shownInFocus, termOfKey,
+  activeKey, contentPoint, focusKey, inThisWindow, RELEASE_WAIT, shownInFocus, termOfKey,
 } from './util.js';
 import { hidePreview } from './preview.js';
 import { cancelTabClick } from './rename.js';
@@ -161,9 +161,11 @@ function subtabPlace(strip, x) {
   return { els, ...stripPlace(strip, els, x, moving) };
 }
 
-// tabPlace returns where a tab dropped at (x, y) lands among the tabs
-// (stripPlace), or null for a drop outside the title bar, which leaves the
-// tab where it is.
+// tabPlace returns where a tab dropped at (x, y) lands among the window's
+// tabs (stripPlace), as to, its index among all the tabs once it has moved,
+// or null for a drop outside the title bar, which leaves the tab where it
+// is. The strip has only the tabs of its own window (inThisWindow), so a
+// place in it isn't an index among the tabs.
 function tabPlace(x, y) {
   const bar = document.getElementById('titlebar');
   const strip = bar && bar.querySelector('.tabs');
@@ -171,7 +173,11 @@ function tabPlace(x, y) {
   const b = bar.getBoundingClientRect();
   if (x < b.left || x > b.right || y < b.top || y > b.bottom) return null;
   const els = [...strip.querySelectorAll('.tab[data-index]')];
-  return { strip, els, ...stripPlace(strip, els, x, store.ui.drag.tab) };
+  const indexes = els.map((el) => Number(el.dataset.index));
+  const from = store.ui.drag.tab;
+  const place = stripPlace(strip, els, x, indexes.indexOf(from));
+  const before = place.gap < els.length ? indexes[place.gap] : indexes[els.length - 1] + 1;
+  return { strip, els, ...place, to: before > from ? before - 1 : before };
 }
 
 // Drags follow the pointer instead of using HTML drag and drop. In the app,
@@ -245,7 +251,7 @@ function onPressDown(e) {
   // A press on the × of a tab or sub-tab closes it, rather than drag it,
   // and one on a tab or sub-tab being renamed selects its text.
   if (!el || e.target.closest('.close-cross') || el.classList.contains('renaming')) return;
-  if (el.classList.contains('tab') && !(store.view && store.view.tabs.length > 1)) return;
+  if (el.classList.contains('tab') && !(store.view && store.view.tabs.filter(inThisWindow).length > 1)) return;
   press = { el, pointerId: e.pointerId, x: e.clientX, y: e.clientY };
 }
 
@@ -346,7 +352,7 @@ function dropAt(x, y, add) {
   const { drag } = ui;
   if (drag.tab !== undefined) {
     const place = tabPlace(x, y);
-    if (place && !place.still) act('MoveTab', drag.tab, place.gap > drag.tab ? place.gap - 1 : place.gap);
+    if (place && !place.still) act('MoveTab', drag.tab, place.to);
     return;
   }
   const { itemId, paneId: from } = drag;

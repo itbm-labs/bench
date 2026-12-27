@@ -146,6 +146,18 @@ test('Move to Display moves a tab, and the main window keeps a tab of its own', 
   await moveTab(page, 'Comms', 'Monitor', 'Laptop (Main Window)');
   await waitForToast(page, 'Bench\'s main window needs a tab of its own. Move another tab to its display first.');
 
+  // From the main window, Jump to… shows a window of the monitor's tabs
+  // there, and the user stays in that window.
+  await page.click('#statusbar');
+  v = await waitView(page, (x) => !x.active);
+  const research = tabIndex(v, 'Research');
+  const [target] = Object.values(v.items).filter((it) => it.tab === research && it.kind === 'app');
+  await page.click('[data-action="open-palette"]');
+  await page.fill('#palette-query', target.title);
+  await page.click('.palette-item[data-item="' + target.id + '"]');
+  await waitView(page, (x, [key, id]) => x.active === key
+    && x.windows.some((w) => w.key === key && w.display.panes.some((p) => p.active === id)), [MONITOR, target.id]);
+
   // From the monitor's window, the tab it shows comes back to the main
   // window's display, and the user with it: the window that they're in
   // shows the toast.
