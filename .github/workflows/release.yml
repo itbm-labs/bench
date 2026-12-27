@@ -205,7 +205,13 @@ jobs:
               "bench $VERSION"*) ;;
               *) echo "::error::$app says \"$got\", want version $VERSION."; exit 1 ;;
             esac
-            spctl --assess --type execute --verbose=2 "$app" || echo "Gatekeeper rejects $app, as expected unless it's notarised."
+            if ! spctl --assess --type execute --verbose=2 "$app"; then
+              if [ "$NOTARISED" = true ]; then
+                echo "::error::Gatekeeper rejects $app, although it's notarised."
+                exit 1
+              fi
+              echo "Gatekeeper rejects $app, as expected, as it isn't notarised."
+            fi
           }
           ditto -x -k dist/Bench.zip "$RUNNER_TEMP/zip"
           check "$RUNNER_TEMP/zip"
@@ -233,7 +239,14 @@ jobs:
           notes="$RUNNER_TEMP/appcast-notes.md"
           if [ "$PUBLISH" = true ]; then
             tag="$GITHUB_REF_NAME"
-            gh api -X POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$tag" --jq .body >"$notes"
+            # A release that you created on GitHub's Releases page has the
+            # notes that you wrote, which build/appcast takes the install
+            # steps out of. One with no notes of its own, or a release that
+            # doesn't exist yet, gets the notes that GitHub generates.
+            gh release view "$tag" --json body --jq .body >"$notes" 2>/dev/null || : >"$notes"
+            if ! sed '/^<!-- install -->/,/^<!-- \/install -->/d' "$notes" | grep -q '[^[:space:]]'; then
+              gh api -X POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$tag" --jq .body >"$notes"
+            fi
           else
             echo "A build of $GITHUB_SHA, not a release." >"$notes"
           fi

@@ -796,7 +796,9 @@ more when it notarises.
 - If the release already exists, for example because you created it on
   the Releases page or ran the workflow again, the workflow replaces the
   release's files. It also puts the install steps at the top of the
-  release's notes, and keeps the notes that you wrote below them. Two
+  release's notes, and keeps the notes that you wrote below them. The
+  appcast has the notes that you wrote too, or the generated ones if you
+  wrote none. Two
   hidden markers (`<!-- install -->` and `<!-- /install -->`) go around
   the install steps, so that a later run replaces them and doesn't add them
   again. The title, and whether it's a pre-release, stay as you set them.

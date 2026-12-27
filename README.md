@@ -7,10 +7,10 @@
 **Tabs for your whole Mac.** Put the apps you use for each task side by side
 in one window, and switch tasks with one shortcut.
 
-[![Download Bench for macOS](https://img.shields.io/badge/Download-Bench_for_macOS-F2A33A?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/itbm/bench/releases/latest/download/Bench.dmg)
+[![Download Bench for macOS](https://img.shields.io/badge/Download-Bench_for_macOS-F2A33A?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/itbm-labs/bench/releases/latest/download/Bench.dmg)
 
-[![Latest release](https://img.shields.io/github/v/release/itbm/bench?sort=semver)](https://github.com/itbm/bench/releases/latest)
-[![CI](https://github.com/itbm/bench/actions/workflows/ci.yml/badge.svg)](https://github.com/itbm/bench/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/itbm-labs/bench?sort=semver)](https://github.com/itbm-labs/bench/releases/latest)
+[![CI](https://github.com/itbm-labs/bench/actions/workflows/ci.yml/badge.svg)](https://github.com/itbm-labs/bench/actions/workflows/ci.yml)
 ![macOS 14 or later](https://img.shields.io/badge/macOS-14%2B-black?logo=apple)
 ![Apple silicon and Intel](https://img.shields.io/badge/Apple_silicon_and_Intel-universal-black)
 
@@ -43,10 +43,10 @@ possible, for example with Firefox, Bench shows the page itself. It shows
 terminals itself too.
 
 > [!NOTE]
-> Bench is new, and version 0.1 is an early release. It runs on a real Mac
+> Bench is new, and its 0.x versions are early releases. It runs on a real Mac
 > with real apps in an automated test, but some features haven't been tried
 > by hand yet. See [Project status](#project-status), and please
-> [report anything that doesn't work](https://github.com/itbm/bench/issues).
+> [report anything that doesn't work](https://github.com/itbm-labs/bench/issues).
 
 ## Why use Bench?
 
@@ -131,8 +131,8 @@ Bench also has:
 You need macOS 14 (Sonoma) or later, on a Mac with Apple silicon or an Intel
 processor.
 
-1. [Download Bench.dmg](https://github.com/itbm/bench/releases/latest/download/Bench.dmg)
-   from the [latest release](https://github.com/itbm/bench/releases/latest).
+1. [Download Bench.dmg](https://github.com/itbm-labs/bench/releases/latest/download/Bench.dmg)
+   from the [latest release](https://github.com/itbm-labs/bench/releases/latest).
 2. Open `Bench.dmg`, and drag **Bench** to **Applications**.
 3. Remove the quarantine mark from Bench. Open **Terminal**, and run this
    command:
@@ -298,7 +298,7 @@ Yes. Bench is free to download and use, with no account or subscription.
 
 ## Project status
 
-Bench 0.1 is an early release. Its core is covered by automated tests, and a
+Bench 0.x is an early release. Its core is covered by automated tests, and a
 [recorded test](docs/development.md#the-macos-demo) runs it on macOS 15 on
 Apple silicon with real apps: it docks windows, switches tabs with the
 shortcuts, drags sub-tabs, splits panes, and uses the jump palette and the
@@ -307,7 +307,7 @@ compact layout.
 These haven't been tried by hand yet: multiple displays, desktops (Spaces),
 Intel Macs, macOS 14, live previews, sign-ins and notifications in web pages,
 VS Code for the Web, and Open at login. If you use any of them, please
-[tell us how it goes](https://github.com/itbm/bench/issues). The
+[tell us how it goes](https://github.com/itbm-labs/bench/issues). The
 [development guide](docs/development.md#project-status) has the full status.
 
 ## Build from source
@@ -316,7 +316,7 @@ You need macOS 14 or later, [Go 1.26](https://go.dev/dl/), and the Xcode
 command-line tools (`xcode-select --install`).
 
 ```sh
-git clone https://github.com/itbm/bench.git
+git clone https://github.com/itbm-labs/bench.git
 cd bench
 make run SIGN_IDENTITY=-
 ```
@@ -351,7 +351,7 @@ Then open <http://localhost:8080>.
 ## Contributing
 
 Bug reports and ideas are welcome in
-[GitHub Issues](https://github.com/itbm/bench/issues). To work on the code,
+[GitHub Issues](https://github.com/itbm-labs/bench/issues). To work on the code,
 start with the [development guide](docs/development.md). `make check` runs
 the checks that CI runs on Linux.
 

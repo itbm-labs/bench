@@ -611,7 +611,8 @@ compact layout, and come back where they were when the panes do.
   palette, the **⋯** menu, or the menu bar's **Pane** menu.
 - The panes also come back on their own when you switch to another tab,
   focus another pane, for example with Control+Option+arrow, or move the
-  zoomed pane's window to another pane.
+  zoomed pane's window to another pane. If you go to Bench's window on
+  [another display](#use-more-than-one-display), the zoom stays.
 
 Things to know:
 
@@ -3596,7 +3597,8 @@ of sight again.
 
 Bench leaves these windows where they are:
 
-- The windows of an app that has a window docked in the current tab, or
+- The windows of an app that has a window docked in a tab that shows, in
+  the main window or on [another display](#use-more-than-one-display), or
   popped out.
 - Windows that a [rule](#rules) keeps floating (`float = true`), such as a
   browser's picture-in-picture window.
